@@ -12,9 +12,19 @@ export interface Move {
   id: string; total: number; clip: Clip; hits: Hit[]; dx: [number, number, number][]; tier: number;
   next?: string; air?: boolean; throwAt?: number; waveAt?: number; heavy?: boolean; hop?: [number, number, number];
   /** Fires a bolt on frame `at`. `else` is what the button does while the crossbow is winding. */
-  shoot?: { at: number; y: number; vy: number; level: Level; cold?: boolean; else: string };
+  shoot?: { at: number; y: number; vy: number; level: Level; cold?: boolean; /** a shotgun blast: strong up close, gone by 400 */ shot?: boolean; else: string };
+  /** The parasol is open between these frames. With `shield`, it stops hits from the front and sends shots back. */
+  open?: [number, number]; shield?: boolean;
+  /** Fired at the sky, comes down on the other fighter: `n` drops, one every `every` frames. */
+  rain?: { from: number; n: number; every: number };
   /** Shakes the floor on this frame: anyone near and not in the air is hit low. */
   quake?: { at: number; reach: number; dmg: number };
+  /** More bolts after the first, on these frames. */
+  volley?: number[];
+  /** Marks the floor under the other fighter on `at`; it blows open on `burst`. Walk, dash or jump off the mark. */
+  vent?: { at: number; burst: number };
+  /** The wheel is thrown a short way and stays there, cutting. */
+  saw?: boolean;
   /** Small hits hurt but do not stop it, until the swing is spent. */
   armor?: boolean;
 }
@@ -42,9 +52,9 @@ export const base: Pose = {
   h: [0, 82, 0], yaw: 0, tw: 0, lean: 5, side: 0, hd: 10, R: [28, -20, 10], L: [24, -20, -10], RF: [14, 8, 8], LF: [-14, 8, -8], RT: 0, LT: 0,
   kR: [1, 0.15, 0.35], kL: [1, 0.15, -0.35], eR: [-0.35, -1, 0.5], eL: [-0.35, -1, -0.5], b: [1, 0.3, 0], spin: 0, flip: 0,
 };
-export type FighterId = 'vane' | 'juno' | 'sol' | 'odile' | 'twelve';
+export type FighterId = 'vane' | 'juno' | 'sol' | 'odile' | 'wren' | 'twelve';
 export interface Spec {
-  id: FighterId; name: string; art: string; weapon: 'saber' | 'wheel' | 'blades' | 'crossbow' | 'pendulum'; size: number; bounce: number; sway?: Pose; wind?: number; len: number; wr: number; walk: number; back: number; jump: number; hp: number;
+  id: FighterId; name: string; art: string; weapon: 'saber' | 'wheel' | 'blades' | 'crossbow' | 'pendulum' | 'parasol'; size: number; bounce: number; sway?: Pose; wind?: number; /** hold up in the air to float */ glide?: boolean; len: number; wr: number; walk: number; back: number; jump: number; hp: number;
   stance: Pose; crouch: Pose; block: Pose; blockLow: Pose; rise: Pose; fall: Pose; hitHead: Pose; hitBody: Pose; hitLow: Pose; dizzy: Pose; kneel: Pose; dash: Pose; win: Clip; intro: Clip;
   moves: Record<string, Move>;
 }
@@ -58,9 +68,9 @@ export function build(stance: Pose, defs: Record<string, Omit<Move, 'id' | 'clip
 // ───────── Vane: karate, gear saber. Right side leads; deep, still, straight lines. ─────────
 const V: Pose = { ...base, h: [-3, 77, 0], yaw: -48, tw: -40, lean: 5, hd: 8, R: [33, -24, 8], b: [0.82, 0.62, 0], L: [-13, -38, -12], eL: [-1, -0.1, -0.5], RF: [28, 8, 7], LF: [-32, 8, -9] };
 const vaneMoves = build(V, {
-  W1: { tier: 1, next: 'W2', hits: [{ from: 8, to: 11, limb: 'blade', dmg: 6, level: 'mid', stun: 21, kb: 4 }], dx: [[5, 10, 14]], keys: [
+  W1: { tier: 1, next: 'W2', hits: [{ from: 8, to: 11, limb: 'blade', dmg: 7, level: 'mid', stun: 21, kb: 4 }], dx: [[5, 10, 14]], keys: [
     [5, { R: [-4, 12, 14], b: [-0.5, 1, 0.2], lean: -3, tw: 5, L: [18, -18, -14] }, 'out'], [10, { R: [62, -12, 4], b: [1, -0.15, 0], lean: 15, tw: -60, h: [6, 74, 0], L: [-14, -36, -14] }, 'in'], [14, { R: [34, -42, 2], b: [0.72, -0.8, 0] }, 'out'], [27, 'S']] },
-  W2: { tier: 1, next: 'W3', hits: [{ from: 8, to: 11, limb: 'blade', dmg: 6, level: 'mid', stun: 23, kb: 4 }], dx: [[4, 10, 18]], keys: [
+  W2: { tier: 1, next: 'W3', hits: [{ from: 8, to: 11, limb: 'blade', dmg: 7, level: 'mid', stun: 23, kb: 4 }], dx: [[4, 10, 18]], keys: [
     [4, { R: [14, -48, -8], b: [0.2, -1, 0], lean: 14, tw: -10, h: [2, 70, 0] }, 'out'], [10, { R: [60, 2, 6], b: [1, 0.5, 0], lean: 2, tw: -66, h: [8, 78, 0], L: [-20, -30, -14] }, 'in'], [14, { R: [28, 34, 8], b: [0.2, 1, 0] }, 'out'], [28, 'S']] },
   W3: { tier: 2, heavy: true, hits: [{ from: 13, to: 17, limb: 'blade', dmg: 11, level: 'mid', stun: 28, kb: 9, knock: true, stop: 11 }], dx: [[7, 14, 34]], keys: [
     [9, { R: [-2, 36, 6], L: [2, 34, -6], b: [-0.75, 0.8, 0], lean: -10, tw: -10, h: [-2, 84, 0], RF: [34, 26, 7] }, 'out'], [15, { R: [58, -14, 3], L: [46, -20, -4], b: [1, -0.3, 0], lean: 24, h: [14, 64, 0], RF: [46, 8, 7], LF: [-40, 8, -9] }, 'in'], [22, { R: [40, -40, 3], L: [32, -42, -4], b: [0.8, -0.72, 0], h: [14, 60, 0] }, 'out'], [40, 'S']] },
@@ -82,6 +92,8 @@ const vaneMoves = build(V, {
     [4, { R: [-2, 36, 6], L: [2, 32, -6], b: [-0.7, 0.8, 0], lean: -8, RF: [16, 44, 7], LF: [-18, 34, -9], LT: 50, RT: 30 }, 'out'], [9, { R: [40, -26, 3], L: [28, -30, -4], b: [0.75, -0.8, 0], lean: 28 }, 'in'], [40, {}]] },
   AK: { tier: 1, air: true, hits: [{ from: 6, to: 18, limb: 'RF', dmg: 8, level: 'over', stun: 23, kb: 8 }], keys: [
     [6, { RF: [80, 52, 0], RT: -50, LF: [0, 58, -9], LT: 60, h: [0, 84, 0], lean: -10, yaw: -80, kL: [1, 0.8, 0] }, 'in'], [40, {}]] },
+  H: { tier: 2.5, heavy: true, vent: { at: 12, burst: 32 }, hits: [], keys: [
+    [9, { R: [22, 34, 4], L: [16, 32, -4], b: [0.1, -1, 0], lean: -6, tw: -20, h: [0, 86, 0], RF: [30, 22, 7] }, 'out'], [14, { R: [36, -34, 3], L: [30, -30, -4], b: [0.25, -1, 0], lean: 26, h: [6, 54, 0], RF: [36, 8, 7], LF: [-40, 8, -9] }, 'in'], [31, {}, 'lin'], [44, 'S']] },
   S: { tier: 3, heavy: true, waveAt: 26, hits: [{ from: 25, to: 29, limb: 'blade', dmg: 16, level: 'crush', stun: 40, kb: 12, knock: true, stop: 18, super: true }], dx: [[22, 28, 30]], keys: [
     [10, { R: [-22, -30, 14], L: [-10, -34, 2], b: [-1, -0.25, 0], lean: 22, h: [-10, 56, 0], tw: 30, RF: [36, 8, 7], LF: [-40, 8, -9] }, 'out'], [22, { R: [-26, -26, 14], h: [-12, 52, 0] }, 'lin'], [28, { R: [52, 6, 0], L: [20, -10, -10], b: [1, 0.35, 0], lean: 4, tw: -80, h: [14, 66, 0], RF: [52, 8, 7] }, 'in'], [34, { R: [20, 40, 0], b: [-0.1, 1, 0] }, 'out'], [48, {}, 'lin'], [62, 'S']] },
   P1: { tier: 1, next: 'P2', hits: [{ from: 6, to: 9, limb: 'RH', dmg: 4, level: 'mid', stun: 18, kb: 4 }], dx: [[3, 7, 12]], keys: [[7, { R: [76, -4, 0], tw: -80, lean: 12, h: [6, 75, 0] }, 'in'], [10, {}], [21, 'S']] },
@@ -119,6 +131,8 @@ const junoMoves = build(J, {
     [3, { R: [-8, 36, 10], b: [-0.5, 0.9, 0], lean: -8, RF: [-20, 40, 7], LF: [14, 46, -6], LT: 40, RT: 60 }, 'out'], [8, { R: [42, -32, 0], b: [0.7, -0.8, 0], lean: 28, tw: -40 }, 'in'], [40, {}]] },
   AK: { tier: 1, air: true, hits: [{ from: 6, to: 20, limb: 'RF', dmg: 9, level: 'over', stun: 24, kb: 9 }], keys: [
     [6, { RF: [90, 72, 0], RT: -60, LF: [8, 62, -4], LT: 70, h: [0, 88, 0], lean: -14, hd: 20, yaw: -80, R: [-28, -20, 12], kL: [1, 0.8, 0] }, 'in'], [40, {}]] },
+  H: { tier: 2.5, throwAt: 11, saw: true, hits: [], keys: [
+    [6, { R: [-22, 4, 16], b: [-1, 0.2, 0], tw: 60, lean: -6, h: [-6, 80, 0] }, 'out'], [12, { R: [58, -4, 0], b: [1, 0, 0], tw: -60, lean: 14, h: [8, 78, 0], L: [-18, -20, -14] }, 'in'], [16, {}, 'lin'], [27, 'S']] },
   S: { tier: 3, heavy: true, hop: [14, 56, 34], hits: [
     { from: 20, to: 25, limb: 'RF', dmg: 7, level: 'crush', stun: 40, kb: 3, stop: 9, super: true }, { from: 29, to: 34, limb: 'blade', dmg: 7, level: 'crush', stun: 40, kb: 3, stop: 9, super: true }, { from: 40, to: 46, limb: 'RF', dmg: 13, level: 'crush', stun: 40, kb: 14, knock: true, stop: 18, super: true }], dx: [[14, 46, 96]], keys: [
     [12, { h: [0, 60, 0], lean: 20, tw: 80, R: [-34, -20, 14], b: [-1, -0.2, 0], L: [20, -30, -8] }, 'out'], [22, { spin: 340, h: [0, 92, 0], RF: [90, 116, 0], RT: 40, LF: [0, 30, -4], LT: 50, lean: -30, hd: 26, R: [-52, 4, 6], b: [-1, 0.1, 0] }, 'io'], [32, { spin: 540, RF: [20, 60, 6], R: [-56, -2, 0], lean: -10 }, 'lin'], [43, { spin: 705, RF: [90, 138, 0], lean: -36 }, 'lin'], [49, { spin: 740 }, 'out'], [58, { spin: 720, RF: [-20, 20, 8], LF: [16, 8, -6], LT: 0, lean: 12, h: [0, 74, 0] }, 'io'], [70, 'S']] },
@@ -135,7 +149,7 @@ export const reel = (s: Pose) => ({
 });
 export const FIRST: Record<'vane' | 'juno', Spec> = {
   vane: {
-    id: 'vane', name: 'Vane', art: 'Karate', weapon: 'saber', size: 1, bounce: 24, len: 84, wr: 5, walk: 2.7, back: 2.2, jump: 11.4, hp: 100, stance: V, moves: vaneMoves, ...reel(V),
+    id: 'vane', name: 'Vane', art: 'Karate', weapon: 'saber', size: 1, bounce: 24, len: 84, wr: 5, walk: 2.9, back: 2.4, jump: 11.4, hp: 110, stance: V, moves: vaneMoves, ...reel(V),
     crouch: { ...V, h: [-6, 46, 0], lean: 20, R: [32, -24, 8], RF: [30, 8, 7], LF: [-28, 10, -9], LT: -25 },
     block: { ...V, h: [-8, 74, 0], lean: -4, R: [26, -10, 6], b: [0.18, 1, 0], L: [18, 4, -6], eL: [-0.2, -1, -0.5], tw: -30 },
     blockLow: { ...V, h: [-10, 46, 0], lean: 10, R: [30, -16, 6], b: [0.3, -1, 0], L: [16, -4, -6], LF: [-30, 10, -9], LT: -25 },
@@ -146,7 +160,7 @@ export const FIRST: Record<'vane' | 'juno', Spec> = {
     intro: compile(V, [[1, { h: [0, 88, 0], RF: [10, 8, 7], LF: [-12, 8, -9], R: [2, -54, 14], L: [-6, -54, -12], b: [0.5, -1, 0], lean: 0, hd: 18 }], [44, {}], [62, { R: [10, 30, 8], b: [0.2, 1, 0], hd: 0 }], [84, 'S']]),
   },
   juno: {
-    id: 'juno', name: 'Juno', art: 'Tae kwon do', weapon: 'wheel', size: 1, bounce: 7, len: 20, wr: 33, walk: 3.2, back: 2.6, jump: 12.2, hp: 92, stance: J, moves: junoMoves, ...reel(J),
+    id: 'juno', name: 'Juno', art: 'Tae kwon do', weapon: 'wheel', size: 1, bounce: 7, len: 20, wr: 33, walk: 3.2, back: 2.6, jump: 12.2, hp: 89, stance: J, moves: junoMoves, ...reel(J),
     crouch: { ...J, h: [-4, 50, 0], lean: 18, LF: [22, 8, -6], RF: [-24, 12, 7], RT: -20 },
     block: { ...J, h: [-8, 84, 0], lean: -6, R: [24, -6, 6], b: [0.5, 0.6, 0], L: [22, 0, -6], tw: 10 },
     blockLow: { ...J, h: [-8, 50, 0], lean: 12, R: [26, -24, 6], b: [0.6, -0.8, 0], L: [18, -6, -6], RF: [-26, 12, 7], RT: -20 },

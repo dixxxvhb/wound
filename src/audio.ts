@@ -23,9 +23,11 @@ export class Sound {
   crush() { if (!this.go()) return; this.metal(0.16, 420, 0.7); this.tone(0.8, 120, 36, 0.4); this.hiss(0.4, 0.01, 0.4, 'highpass', 2000, 900); }
   broken() { if (!this.go()) return; const t = this.c!.currentTime; for (let i = 0; i < 9; i++) this.metal(0.05, 700 + Math.random() * 2200, 0.16, t + 0.03 + i * 0.05 + Math.random() * 0.03); this.hiss(0.4, 0.01, 0.5, 'highpass', 3000, 1200); }
   mend() { if (!this.go()) return; const t = this.c!.currentTime; for (let i = 0; i < 5; i++) this.metal(0.05, 600 + i * 190, 0.1, t + i * 0.055); }
-  steam() { if (!this.go()) return; this.hiss(0.55, 0.05, 0.75, 'bandpass', 1300, 6500, 0.7); this.tone(0.4, 60, 190, 0.5, 'triangle'); }
+  steam(big = true) { if (!this.go()) return; if (!big) { this.hiss(0.34, 0.02, 0.32, 'bandpass', 1800, 5200, 0.8); this.metal(0.05, 760, 0.2); return; } this.hiss(0.55, 0.05, 0.75, 'bandpass', 1300, 6500, 0.7); this.tone(0.4, 60, 190, 0.5, 'triangle'); }
+  half() { if (!this.go()) return; this.tone(0.1, 660, 664, 0.25, 'triangle'); }
+  geyser() { if (!this.go()) return; this.hiss(0.7, 0.01, 0.6, 'bandpass', 700, 4200, 0.6); this.tone(0.8, 120, 40, 0.3); }
   full() { if (!this.go()) return; const t = this.c!.currentTime; this.tone(0.16, 880, 885, 0.3, 'triangle', t); this.tone(0.16, 1318, 1322, 0.5, 'triangle', t + 0.1); this.hiss(0.16, 0.05, 0.5, 'highpass', 4000, 7000); }
-  shoot(cold: boolean) { if (!this.go()) return; this.tone(0.5, 320, 70, 0.12, 'triangle'); this.hiss(0.4, 0.002, 0.1, 'highpass', 1800, 4200); this.metal(0.05, 880, 0.2); if (cold) { this.hiss(0.5, 0.01, 0.6, 'bandpass', 5200, 900); this.tone(0.6, 160, 34, 0.5); } }
+  shoot(cold: boolean, shot = false) { if (!this.go()) return; if (shot) { this.hiss(0.9, 0.001, 0.22, 'lowpass', 5200, 400); this.tone(0.9, 150, 38, 0.2); this.metal(0.05, 520, 0.25); return; } this.tone(0.5, 320, 70, 0.12, 'triangle'); this.hiss(0.4, 0.002, 0.1, 'highpass', 1800, 4200); this.metal(0.05, 880, 0.2); if (cold) { this.hiss(0.5, 0.01, 0.6, 'bandpass', 5200, 900); this.tone(0.6, 160, 34, 0.5); } }
   loaded() { if (!this.go()) return; const t = this.c!.currentTime; this.metal(0.06, 1250, 0.07, t); this.metal(0.08, 1700, 0.1, t + 0.07); }
   quake() { if (!this.go()) return; this.tone(1, 84, 24, 0.55); this.hiss(0.5, 0.004, 0.35, 'lowpass', 900, 90); this.metal(0.05, 260, 0.6); }
   shrug() { if (!this.go()) return; this.metal(0.15, 340, 0.4); this.tone(0.4, 130, 80, 0.12); }

@@ -17,4 +17,10 @@ await S('7-twelve-heart', () => scene('vane', 'twelve', 'heart', 210, (w, p, q) 
 await S('8-quake', () => scene('sol', 'twelve', 'heart', 170, (w, p, q) => { q.set('move'); q.move = q.spec.moves.K; }, 24));
 await S('9-lance', () => scene('odile', 'sol', 'tower', 380, (w, p) => { p.steam = 100; p.set('move'); p.move = p.spec.moves.S; }, 33));
 await S('10-stand', () => scene('sol', 'odile', 'roofs', 200, (w, p, q) => { q.set('free'); }, 20));
+await S('11-wren-shot', () => scene('wren', 'sol', 'rain', 210, (w, p) => { p.set('move'); p.move = p.spec.moves.FW; }, 15));
+await S('12-wren-rain', () => scene('wren', 'odile', 'rain', 330, (w, p) => { p.steam = 100; p.set('move'); p.move = p.spec.moves.S; }, 60));
+await S('13-wren-charge', () => scene('vane', 'wren', 'works', 230, (w, p, q) => { q.set('move'); q.move = q.spec.moves.H; }, 26));
+await S('14-geyser', () => scene('vane', 'juno', 'tower', 300, (w, p) => { p.set('move'); p.move = p.spec.moves.H; }, 38));
+await S('15-saw', () => scene('juno', 'odile', 'tower', 190, (w, p) => { p.set('move'); p.move = p.spec.moves.H; }, 30));
+await S('16-dash', () => scene('sol', 'wren', 'rain', 330, (w, p, q) => { q.set('free'); p.dashing = { dir: 1, n: 9 }; }, 7));
 console.log(errs.length ? errs : 'no errors'); await b.close();

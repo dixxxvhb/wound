@@ -1,10 +1,11 @@
 import { ROUND } from './sim';
 type C = CanvasRenderingContext2D;
-export type RoomId = 'tower' | 'works' | 'roofs' | 'heart';
+export type RoomId = 'tower' | 'works' | 'roofs' | 'rain' | 'heart';
 /** Every room keeps the round's time on its own clock. `p` is how much the clock slides when the camera moves. */
 export const ROOMS: Record<RoomId, { name: string; art: string[]; clock: { y: number; r: number; p: number } }> = {
   works: { name: 'The works', art: ['works-far', 'works-wall', 'works-floor', 'cog1', 'cog2'], clock: { y: 178, r: 104, p: 0.36 } },
   roofs: { name: 'The rooftops', art: ['roofs-far', 'roofs-wall', 'roofs-near', 'roofs-floor', 'cog1'], clock: { y: 186, r: 74, p: 0.2 } },
+  rain: { name: 'The rain', art: ['roofs-far', 'roofs-wall', 'roofs-near', 'roofs-floor', 'cog1'], clock: { y: 186, r: 74, p: 0.2 } },
   tower: { name: 'The clock room', art: ['city', 'wall', 'floor', 'cog1', 'cog2', 'cog3'], clock: { y: 168, r: 142, p: 0.32 } },
   heart: { name: 'The heart', art: ['heart-far', 'heart-wall', 'heart-floor', 'ring', 'cog1', 'cog2', 'cog3'], clock: { y: 176, r: 118, p: 0.3 } },
 };
@@ -35,12 +36,15 @@ export class Stage {
         x.lineCap = 'round'; for (const [c, lw] of [[DARK, 11], ['#c8783a', 5]] as const) { x.strokeStyle = c; x.lineWidth = lw; x.beginPath(); x.moveTo(...rod(-1)); x.lineTo(...rod(1)); x.stroke(); }
         x.globalCompositeOperation = 'lighter'; for (const s of [-1, 1]) glow(cx + s * 330, 70, 210, '255,140,50', 0.3 + flick(s)); glow(cx, 10, 240, '255,120,40', 0.2 + flick(3) * 0.5); break;
       }
-      case 'roofs': {
+      case 'roofs': case 'rain': { const wet = this.room === 'rain';
         layer('roofs-far', 0.06); // Airships cross behind the tower
-        for (const [y, s, sp, o] of [[268, 0.85, 0.16, 0], [214, 0.5, -0.09, 500]] as const) { const q = ((t * sp + o) % 1300 + 1300) % 1300 - 650; this.ship(x, at(0.1) + q, y + Math.sin(t / 90 + o) * 4, s, Math.sign(sp)); }
+        if (!wet) for (const [y, s, sp, o] of [[268, 0.85, 0.16, 0], [214, 0.5, -0.09, 500]] as const) { const q = ((t * sp + o) % 1300 + 1300) % 1300 - 650; this.ship(x, at(0.1) + q, y + Math.sin(t / 90 + o) * 4, s, Math.sign(sp)); }
         layer('roofs-wall', k.p); this.spent(x, cx, k.y, k.r, left); this.hands(x, cx, k.y, k.r, left, final);
         for (const [gx, gy, o] of [[-481, 217, 0], [-283, 139, 40], [505, 241, 20], [285, 155, 70]] as const) for (let i = 0; i < 6; i++) { const q = ((t * 0.5 + o + i * 25) % 150) / 150, r = 7 + q * 26; x.globalAlpha = 0.26 * (1 - q) * Math.min(1, q * 8); x.fillStyle = '#7a3a20'; x.beginPath(); x.arc(at(0.5) + gx + q * q * 60, -(gy + q * 90), r, 0, 7); x.fill(); } x.globalAlpha = 1;
-        layer('roofs-near', 0.5); x.globalCompositeOperation = 'lighter'; glow(at(0.06) - 250, 82, 300, '255,150,70', 0.12); break;
+        layer('roofs-near', 0.5);
+        if (wet) { // the same roofs after dark, in the wet: everything sinks but the clock and the windows
+          x.globalCompositeOperation = 'multiply'; x.fillStyle = '#7d4a44'; x.fillRect(cam - w / 2, -top, w, top + 10); x.globalCompositeOperation = 'lighter'; glow(cx, k.y, 190, '255,190,110', 0.62); glow(cx, 40, 170, '255,150,60', 0.3 + flick(1)); x.globalCompositeOperation = 'source-over'; this.drops(x, cam, w, top, t, 60, 0.6, 0.3); }
+        x.globalCompositeOperation = 'lighter'; glow(at(0.06) - 250, 82, 300, '255,150,70', 0.12); break;
       }
       case 'heart': {
         layer('heart-far', 0.12); cog('cog1', -300, 70, 118, 0.0032, 0.22); cog('cog1', 318, 96, 128, -0.0029, 0.22); cog('cog2', -196, 268, 58, -0.007, 0.26); cog('cog2', 214, 286, 62, 0.0062, 0.26); cog('cog3', -118, 316, 34, 0.0118, 0.26);
@@ -54,7 +58,7 @@ export class Stage {
     }
     // Light pouring out of the clock, and off the floor
     x.globalCompositeOperation = 'lighter'; const g = x.createRadialGradient(cx, -k.y, 30, cx, -k.y, 400); const lit = this.room === 'tower' ? 1 : 0.4; g.addColorStop(0, `rgba(255,176,100,${0.3 * lit})`); g.addColorStop(0.4, `rgba(255,130,60,${0.13 * lit})`); g.addColorStop(1, 'rgba(255,110,40,0)'); x.fillStyle = g; x.fillRect(cam - w / 2, -top, w, top); x.globalCompositeOperation = 'source-over';
-    x.drawImage(this.im[this.room === 'tower' ? 'floor' : this.room + '-floor'], -780, -1, 1560, 110);
+    x.drawImage(this.im[this.room === 'tower' ? 'floor' : this.room === 'rain' ? 'roofs-floor' : this.room + '-floor'], -780, -1, 1560, 110);
     x.globalCompositeOperation = 'lighter'; const h = x.createLinearGradient(0, -86, 0, 0); h.addColorStop(0, 'rgba(255,150,70,0)'); h.addColorStop(1, 'rgba(255,150,70,.17)'); x.fillStyle = h; x.fillRect(cam - w / 2, -86, w, 86); x.globalCompositeOperation = 'source-over';
   }
   /** One trip around the face is the whole round: the shaded part is time already gone. */
@@ -76,9 +80,15 @@ export class Stage {
     x.save(); x.translate(sx, -y); x.scale(k * d, k); x.fillStyle = '#7a3219'; x.beginPath(); x.ellipse(0, 0, 44, 13, 0, 0, 7); x.fill(); x.fillRect(-13, 14, 27, 6.5); x.beginPath(); x.moveTo(-34, 0); x.lineTo(-54, -14); x.lineTo(-51, 13); x.fill(); x.strokeStyle = '#7a3219'; x.lineWidth = 1; for (const q of [-12, 0, 12]) { x.beginPath(); x.moveTo(q * 1.6, 9); x.lineTo(q, 15); x.stroke(); }
     x.fillStyle = 'rgba(255,206,128,.55)'; x.beginPath(); x.ellipse(4, 7, 33, 3.2, 0, 0, 7); x.fill(); x.fillStyle = '#ffe2a0'; for (const q of [-8, 0, 8]) x.fillRect(q - 1.4, 16, 2.8, 2.6); x.restore();
   }
+  /** Rain, lit by the clock. Every drop is worked out from the time, so nothing has to be remembered. */
+  private drops(x: C, cam: number, w: number, top: number, t: number, n: number, k: number, a: number) {
+    x.strokeStyle = `rgba(255,214,160,${a})`; x.lineWidth = 1.5 * k; x.lineCap = 'round'; x.beginPath(); const H = top + 40;
+    for (let i = 0; i < n; i++) { const s = (i * 0.618034) % 1, v = (13 + (i % 5) * 2.2) * k, y = (t * v + s * 977) % H, gx = cam - w / 2 + (((i * 0.754877) % 1) * (w + 120) - y * 0.16 + 80); x.moveTo(gx, -top + y); x.lineTo(gx - 4.5 * k, -top + y + 28 * k); } x.stroke();
+  }
   /** Big dark machinery close to the glass of the screen, only at the edges. */
-  front(x: C, cam: number, t: number) {
+  front(x: C, cam: number, t: number, w = 900, top = 420) {
+    if (this.room === 'rain') { this.drops(x, cam, w, top, t, 70, 1.15, 0.34); x.strokeStyle = 'rgba(255,220,170,.5)'; x.lineWidth = 1.2; for (let i = 0; i < 26; i++) { const c = t / 16 + i * 0.37, q = c % 1, gx = cam - w / 2 + ((i * 0.618 + Math.floor(c) * 0.377) % 1) * w; x.globalAlpha = 1 - q; x.beginPath(); x.ellipse(gx, 4 + (i % 5) * 6, 2 + q * 9, 0.6 + q * 2.2, 0, 0, 7); x.stroke(); } x.globalAlpha = 1; }
     const at = -cam * 0.35, cog = (gx: number, gy: number, r: number, sp: number) => { x.save(); x.translate(at + gx, -gy); x.rotate(t * sp); x.drawImage(this.im.cog1, -r, -r, r * 2, r * 2); x.restore(); };
-    if (this.room !== 'roofs') { cog(-640, 60, 120, 0.004); cog(640, 80, 130, -0.0037); }
+    if (this.room !== 'roofs' && this.room !== 'rain') { cog(-640, 60, 120, 0.004); cog(640, 80, 130, -0.0037); }
   }
 }

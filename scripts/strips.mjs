@@ -1,9 +1,9 @@
-// Every move as a strip of frames, to judge the poses. Usage: node scripts/strips.mjs vane|juno|sol|odile|twelve
+// Every move as a strip of frames, to judge the poses. Usage: node scripts/strips.mjs vane|juno|sol|odile|wren|twelve
 import { chromium } from 'playwright';
 const who = process.argv[2] || 'vane', b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); p.on('pageerror', e => console.log(e.message));
 await p.goto('http://localhost:5195/'); await p.waitForTimeout(500);
 const d = await p.evaluate(async who => {
-  const { Match, NONE } = await import('/src/sim.ts'), { FighterArt } = await import('/src/art.ts'); const { SPECS } = await import('/src/cast.ts'), ids = ['W0', 'W1', 'W2', 'W3', 'FW', 'BW', 'DW', 'K', 'K2', 'K3', 'FK', 'BK', 'DK', 'S', 'AW', 'AK'].filter(i => SPECS[who].moves[i]), big = SPECS[who].size > 1 ? 0.55 : 0.72;
+  const { Match, NONE } = await import('/src/sim.ts'), { FighterArt } = await import('/src/art.ts'); const { SPECS } = await import('/src/cast.ts'), ids = ['W0', 'W1', 'W2', 'W3', 'FW', 'BW', 'DW', 'K', 'K2', 'K3', 'FK', 'BK', 'DK', 'H', 'S', 'FS', 'AW', 'AS', 'AK'].filter(i => SPECS[who].moves[i]), big = SPECS[who].size > 1 ? 0.55 : 0.72;
   const N = 9, cw = 190, ch = 176, c = document.createElement('canvas'); c.width = N * cw; c.height = ids.length * ch; const x = c.getContext('2d'); x.fillStyle = '#e89a4c'; x.fillRect(0, 0, c.width, c.height);
   ids.forEach((id, r) => {
     const m = new Match(who, who, 1); while (m.phase !== 'fight') m.step(NONE, NONE); const f = m.f[0]; m.f[1].x = 480; f.x = -300; const art = new FighterArt(f); for (let i = 0; i < 30; i++) { m.step(NONE, NONE); art.step(); }

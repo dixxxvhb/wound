@@ -42,19 +42,19 @@ function fresh(a: FighterId, b: FighterId) { m = new Match(a, b, (Math.random() 
 /** Every room but the first arrives after the game is already up. If one never does, the fight still happens in the clock room. */
 function enter(r: RoomId) { room = r; if (stage.has(r)) { stage.room = r; return; } stage.load(r).then(() => { if (room === r) stage.room = r; }, () => {}); }
 const any = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
-function demo() { const a = any(ORDER.slice(0, 4)), b = any(ORDER.slice(0, 4).filter(i => i !== a)); enter(any(ROOM_IDS.filter(r => stage.has(r) && r !== 'heart'))); fresh(a, b); brains = [new Brain(0, 1), new Brain(1, 1)]; }
+function demo() { const a = any(ORDER.filter(i => i !== 'twelve')), b = any(ORDER.filter(i => i !== 'twelve').filter(i => i !== a)); enter(any(ROOM_IDS.filter(r => stage.has(r) && r !== 'heart'))); fresh(a, b); brains = [new Brain(0, 1), new Brain(1, 1)]; }
 const seen = (k: string, n: number) => { const c = Number(store.get('seen.' + k) ?? 0); store.set('seen.' + k, String(c + 1)); return c < n; };
 let hintOff = 0;
 function begin() {
   fresh(mine, foe); enter(room); brains = [null, two ? null : new Brain(1, kind === 'climb' ? climbSkill(level, floor) : level)]; ctl.two = two; show('fight');
-  const say = two ? 'Left: W A S D, then F weapon, G kick, H steam.<br>Right: arrows, then comma weapon, period kick, slash steam.'
-    : seen('how', 2) ? (ctl.touch ? 'Let go of the stick and you block. Double tap a direction to dash.' : 'Arrows to move, J weapon, K kick, L steam.<br>Let go of the arrows and you block.')
+  const say = two ? 'Left: W A S D, then F weapon, G kick, H steam, T dash.<br>Right: arrows, then comma weapon, period kick, slash steam, M dash.'
+    : seen('how2', 2) ? (ctl.touch ? 'Let go of the stick and you block. The double arrow dashes, forward or back.' : 'Arrows to move, J weapon, K kick, L steam, Space dash.<br>Let go of the arrows and you block.')
     : foe === 'twelve' ? BOSS_TIP : seen(mine, 2) ? WORDS[mine].tip : '';
   $('hint').innerHTML = say; $('hint').hidden = !say; clearTimeout(hintOff); hintOff = window.setTimeout(() => ($('hint').hidden = true), two ? 9000 : 6500);
 }
 function pause() {
   if (mode !== 'fight') return; show('pause');
-  const L: [string, string][] = [...WORDS[mine].moves, ['Steam, breaks any block', 'when the gauge is blue'], ['Low hits', 'block by crouching']]; $('moves').innerHTML = L.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
+  const L: [string, string][] = [...WORDS[mine].moves, [WORDS[mine].half, 'steam at half'], ['Big steam hit', 'steam at blue'], ['Dash', ctl.touch ? 'arrows button' : two ? 'T, or M' : 'Space'], ['Air dash', 'dash in a jump'], ['Low hits', 'crouch to block']]; $('moves').innerHTML = L.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
 }
 ctl.onPause = () => { sound.click(); pause(); };
 const tap = (id: string, fn: () => void) => $(id).addEventListener('click', () => { sound.start(); sound.click(); fn(); });
@@ -64,7 +64,7 @@ const open = () => ORDER.filter(i => i !== 'twelve' || store.get('twelve') === '
 function pick() {
   if (!open().includes(mine)) mine = 'vane'; if (!open().includes(foe) || foe === mine) foe = open().find(i => i !== mine)!; const climb = kind === 'climb'; if (climb) { foe = ladder(mine)[0]; room = FLOORS[0].room; }
   show('pick'); stand(); $('them').hidden = climb; $('floors').hidden = !climb; $('room').hidden = climb; $('go').textContent = climb ? 'Start the climb' : 'Fight'; $('room').textContent = ROOMS[room].name;
-  for (const [id, who] of [['me', mine], ['them', foe]] as const) { const a = $(id), q = a.querySelectorAll('p'); a.querySelector('h2')!.textContent = SPECS[who].name; q[0].textContent = `${SPECS[who].art}, ${{ saber: 'gear saber', wheel: 'clock wheel', blades: 'spring blades', crossbow: 'clock crossbow', pendulum: 'pendulum' }[SPECS[who].weapon]}`; q[1].textContent = WORDS[who].about; }
+  for (const [id, who] of [['me', mine], ['them', foe]] as const) { const a = $(id), q = a.querySelectorAll('p'); a.querySelector('h2')!.textContent = SPECS[who].name; q[0].textContent = `${SPECS[who].art}, ${{ saber: 'gear saber', wheel: 'clock wheel', blades: 'spring blades', crossbow: 'clock crossbow', parasol: 'parasol gun', pendulum: 'pendulum' }[SPECS[who].weapon]}`; q[1].textContent = WORDS[who].about; }
   $('floors').querySelector('ol')!.innerHTML = ladder(mine).map((i, n) => `<li><span>${FLOORS[n].name}</span><b>${SPECS[i].name}</b></li>`).reverse().join('');
 }
 document.querySelectorAll<HTMLElement>('.step').forEach(b => b.addEventListener('click', () => {
@@ -73,18 +73,18 @@ document.querySelectorAll<HTMLElement>('.step').forEach(b => b.addEventListener(
 tap('room', () => { room = ROOM_IDS[(ROOM_IDS.indexOf(room) + 1) % ROOM_IDS.length]; pick(); });
 
 // The climb: a card before every floor, saved as you go.
-const saved = (): { who: FighterId; floor: number } | null => { try { const c = JSON.parse(store.get('climb') ?? 'null'); return c && ORDER.includes(c.who) && c.floor > 0 && c.floor < 4 ? c : null; } catch { return null; } };
+const saved = (): { who: FighterId; floor: number } | null => { try { const c = JSON.parse(store.get('climb') ?? 'null'); return c && ORDER.includes(c.who) && c.floor > 0 && c.floor < FLOORS.length ? c : null; } catch { return null; } };
 const save = () => store.set('climb', JSON.stringify({ who: mine, floor }));
 function panel(id: 'card' | 'over', top: string, head: string, text: string, main: string, fn: () => void, second: string, fn2: () => void) {
   const p = $(id); p.querySelector('.top')!.textContent = top; p.querySelector('h2')!.textContent = head; p.querySelector('.text')!.textContent = text; const [a, b] = p.querySelectorAll('button'); a.textContent = main; b.textContent = second; a.onclick = () => { sound.start(); sound.click(); fn(); }; b.onclick = () => { sound.start(); sound.click(); fn2(); }; show(id);
 }
-function card() { foe = ladder(mine)[floor]; room = FLOORS[floor].room; stand(); void stage.load(FLOORS[Math.min(3, floor + 1)].room).catch(() => {}); panel('card', `Floor ${floor + 1} of 4, ${FLOORS[floor].name.toLowerCase()}`, SPECS[foe].name, WORDS[foe].dare, 'Fight', begin, floor ? 'Change fighter' : 'Back', pick); }
+function card() { foe = ladder(mine)[floor]; room = FLOORS[floor].room; stand(); void stage.load(FLOORS[Math.min(FLOORS.length - 1, floor + 1)].room).catch(() => {}); panel('card', `Floor ${floor + 1} of ${FLOORS.length}, ${FLOORS[floor].name.toLowerCase()}`, SPECS[foe].name, WORDS[foe].dare, 'Fight', begin, floor ? 'Change fighter' : 'Back', pick); }
 function home() { show('title'); demo(); $('climb').textContent = saved() ? 'Keep climbing' : 'The climb'; }
 function ended(w: number) {
   const f = m.f[w].spec, score = `${m.f[0].wins} to ${m.f[1].wins}`;
   if (kind !== 'climb') { panel('over', score, two ? `${f.name} wins` : w ? `${f.name} winds the clock` : 'You wind the clock', '', 'Rematch', begin, 'Change fighters', pick); return; }
   if (w) { panel('over', score, `${f.name} holds the floor`, 'Your place is saved.', 'Try again', begin, 'Leave', home); return; }
-  floor++; if (floor < 4) { save(); panel('over', score, `Floor ${floor} is yours`, '', 'Climb on', card, 'Leave', home); return; }
+  floor++; if (floor < FLOORS.length) { save(); panel('over', score, `Floor ${floor} is yours`, '', 'Climb on', card, 'Leave', home); return; }
   const first = mine !== 'twelve' && store.get('twelve') !== '1'; store.set('climb', 'null'); store.set('twelve', '1'); sound.bell(true); panel('over', first ? 'You can play as Twelve now' : `${f.name} made it to the top`, 'The clock is wound', WORDS[mine].end, 'Climb again', () => { floor = 0; pick(); }, 'Leave', home);
 }
 tap('climb', () => { kind = 'climb'; two = false; const c = saved(); if (c) { mine = c.who; floor = c.floor; card(); } else { floor = 0; pick(); } });
@@ -109,18 +109,21 @@ function events() {
     case 'swing': if (loud) sound.swing(e.heavy, e.metal); break;
     case 'jump': fx.steam(e.x, 4, 3, 0, 0.6, 9); break;
     case 'land': fx.steam(e.x, 4, 4, 0, 0.5, 9); if (loud) sound.thud(2); break;
-    case 'dash': fx.steam(e.x, 6, 6, -Math.sign(m.f[e.who].vx) * 2, 0.7, 11); if (loud) sound.dash(); break;
+    case 'dash': fx.steam(e.x, e.y > 0 ? e.y + 50 : 6, 7, -Math.sign(m.f[e.who].vx) * 2, 0.7, 11); if (loud) sound.dash(); break;
     case 'step': if (loud) sound.step(); break;
     case 'fall': for (let i = 0; i < 8; i++) fx.add('dust', e.x + (Math.random() - 0.5) * 70, 4, (Math.random() - 0.5) * 5, Math.random() * 1.4, 40, 12); fx.shake = Math.max(fx.shake, 2 + e.hard * 0.5); if (loud) sound.thud(e.hard); break;
     case 'break': if (m.f[e.who].spec.weapon === 'blades') { const q = m.f[e.who].body; for (const a of [q.anR, q.anL]) fx.gears(a.x, a.y + 14, 6, -m.f[e.who].face); } else fx.gears(e.x, e.y, 13, -m.f[e.who].face); fx.sparks(e.x, e.y, 1, 14, 0); fx.word('Weapon broken', m.f[e.who].x, m.f[e.who].body.head.y + 60, true); if (loud) sound.broken(); break;
     case 'mend': { const b = m.f[e.who].body.haR; fx.sparks(b.x, b.y, 1, 8, 2, 0.6); fx.add('ring', b.x, b.y, 0, 0, 14, 46, 0); if (loud) sound.mend(); break; }
-    case 'shoot': { const d = m.f[e.who].face; fx.sparks(e.x, e.y, d, e.cold ? 20 : 6, e.cold ? 1 : 0, e.cold ? 1.3 : 0.7); fx.add('glow', e.x, e.y, 0, 0, 7, e.cold ? 80 : 34, e.cold ? 1 : 0); if (e.cold) { fx.shake = 10; fx.steam(e.x, e.y, 12, -d * 3, 1, 14); } if (loud) sound.shoot(e.cold); break; }
+    case 'shoot': { const d = m.f[e.who].face; if (e.shot) { fx.sparks(e.x, e.y, d, 16, 1, 1.1); fx.steam(e.x, e.y, 9, d * 2.4, 0.8, 12); fx.add('glow', e.x, e.y, 0, 0, 7, 78, 0); fx.shake = Math.max(fx.shake, 7); if (loud) sound.shoot(false, true); break; } fx.sparks(e.x, e.y, d, e.cold ? 20 : 6, e.cold ? 1 : 0, e.cold ? 1.3 : 0.7); fx.add('glow', e.x, e.y, 0, 0, 7, e.cold ? 80 : 34, e.cold ? 1 : 0); if (e.cold) { fx.shake = 10; fx.steam(e.x, e.y, 12, -d * 3, 1, 14); } if (loud) sound.shoot(e.cold, e.shot); break; }
     case 'loaded': { const b = m.f[e.who].body.haR; if (m.f[e.who].armed) fx.sparks(b.x, b.y, m.f[e.who].face, 4, 2, 0.4); if (loud) sound.loaded(); break; }
     case 'quake': if (e.reach) { fx.quake(e.x, e.reach); fx.shake = Math.max(fx.shake, 13); if (loud) sound.quake(); } break;
     case 'shrug': fx.word("Won't stop", m.f[e.who].x, m.f[e.who].body.head.y + 30); fx.sparks(e.x, e.y, -m.f[e.who].face, 10, 2, 0.8); if (loud) sound.shrug(); break;
     case 'throw': if (loud) sound.dash(); break;
     case 'catch': { const b = m.f[e.who].body.haR; fx.sparks(b.x, b.y, 1, 5, 2, 0.5); if (loud) sound.block(true); break; }
-    case 'steam': { const f = m.f[e.who]; fx.dim = 1; fx.steam(f.x, 90, 16, 0, 2.6, 18); fx.add('ring', f.x, 100, 0, 0, 24, 150, 1); if (loud) sound.steam(); break; }
+    case 'steam': { const f = m.f[e.who]; fx.dim = e.big ? 1 : 0.4; fx.steam(f.x, 90, e.big ? 16 : 7, 0, 2.6, e.big ? 18 : 13); fx.add('ring', f.x, 100, 0, 0, e.big ? 24 : 16, e.big ? 150 : 95, e.big ? 1 : 0); if (loud) sound.steam(e.big); break; }
+    case 'half': if (loud && (!e.who || two)) sound.half(); break;
+    case 'mark': fx.add('glow', e.x, 4, 0, 0, 16, 50, 3); break;
+    case 'burst': fx.geyser(e.x); fx.shake = Math.max(fx.shake, 9); if (loud) sound.geyser(); break;
     case 'full': if (loud && (!e.who || two)) sound.full(); break;
     case 'round': if (loud || mode === 'fight') say(e.n === 3 ? 'Last round' : `Round ${e.n}`, 62, e.n === 1 ? `${m.f[0].spec.name} against ${m.f[1].spec.name}` : ''); arts.forEach((a, i) => a.bind(m.f[i])); final = 0; break;
     case 'fight': if (loud) { say('Fight', 40); sound.bell(true); } break;
@@ -133,7 +136,7 @@ function events() {
 function step() {
   if (mode === 'pick' || mode === 'card') { m.phase = 'intro'; m.t = 1; }
   if (mode !== 'pause') m.step(brains[0] ? brains[0].think(m) : mode === 'fight' ? ctl.read(0) : NONE, brains[1] ? brains[1].think(m) : mode === 'fight' && two ? ctl.read(1) : NONE);
-  events(); tick++; arts.forEach((a, i) => { if (!m.stop) a.step(); const f = m.f[i], b = f.body; if (f.steam >= 100 && tick % 7 === 0) fx.steam(b.neck.x - f.face * 16, b.neck.y + 10, 1, -f.face * 0.5, 1.8, 7); if (f.spec.id === 'twelve' && f.state !== 'down' && tick % 11 === 0) fx.steam(b.neck.x - f.face * 20, b.neck.y + 44, 1, -f.face * 0.4, 1.5, 9); for (const q of f.bolts) if (!m.stop && q.t < 900) { if (q.cold) { fx.steam(q.x - q.vx, q.y, 1, 0, 0.5, 12); fx.sparks(q.x, q.y, -Math.sign(q.vx), 1, 1, 0.5); } else if (q.t % 2) fx.add('spark', q.x, q.y, q.vx * 0.2, 0.6, 12, 1.2, 0); } if (f.wave && !m.stop) { for (let q = 0; q < 3; q++) fx.steam(f.wave.x, 20 + q * 48, 1, f.wave.dir * 3, 1.5, 15); fx.sparks(f.wave.x, 60 + Math.random() * 60, f.wave.dir, 2, 1, 0.6); } });
+  events(); tick++; arts.forEach((a, i) => { if (!m.stop) a.step(); const f = m.f[i], b = f.body; if (f.steam >= 100 && tick % 7 === 0) fx.steam(b.neck.x - f.face * 16, b.neck.y + 10, 1, -f.face * 0.5, 1.8, 7); if (f.spec.id === 'twelve' && f.state !== 'down' && tick % 11 === 0) fx.steam(b.neck.x - f.face * 20, b.neck.y + 44, 1, -f.face * 0.4, 1.5, 9); for (const q of f.bolts) if (!m.stop && q.t < 900) { if (q.cold) { fx.steam(q.x - q.vx, q.y, 1, 0, 0.5, 12); fx.sparks(q.x, q.y, -Math.sign(q.vx), 1, 1, 0.5); } else if (q.t % 2) fx.add('spark', q.x, q.y, q.vx * 0.2, 0.6, 12, 1.2, 0); } if (f.vent && f.vent.t > 0 && !m.stop) fx.steam(f.vent.x + (Math.random() - 0.5) * 50, 4, 1, 0, 1.4, 8); if (f.wheel?.saw && !m.stop && tick % 2) fx.sparks(f.wheel.x, f.wheel.y - 18, Math.random() < 0.5 ? 1 : -1, 1, 0, 0.7); if (f.wave && !m.stop) { for (let q = 0; q < 3; q++) fx.steam(f.wave.x, 20 + q * 48, 1, f.wave.dir * 3, 1.5, 15); fx.sparks(f.wave.x, 60 + Math.random() * 60, f.wave.dir, 2, 1, 0.6); } });
   fx.step(); fx.dim *= m.stop ? 1 : 0.93; if (tick % 9 === 0) fx.add('ember', cam.x + (Math.random() - 0.5) * 900, Math.random() * 40, (Math.random() - 0.5) * 0.5, 0.3 + Math.random() * 0.6, 420, 1 + Math.random() * 1.6);
   if (big.n && ++big.t > big.n) big.n = 0; sound.tense = m.phase === 'fight' && m.left < 900;
 }
@@ -151,12 +154,18 @@ function render() {
   const order = p.state === 'move' ? [1, 0] : [0, 1], light = cam.x * 0.68; for (const i of order) arts[i].draw(x, s, light);
   x.globalCompositeOperation = 'lighter'; for (const i of order) arts[i].ribbons(x); x.globalCompositeOperation = 'source-over';
   for (const f of m.f) {
+    if (f.vent && f.vent.t > 0) { const q = f.vent, k = 1 - q.t / 16; x.globalCompositeOperation = 'lighter'; x.fillStyle = `rgba(255,150,60,${0.35 + 0.4 * k})`; x.beginPath(); x.ellipse(q.x, 5, 44, 7, 0, 0, 7); x.fill(); x.strokeStyle = '#ffe6b0'; x.lineWidth = 2.5; x.beginPath(); x.ellipse(q.x, 5, 46 * (1.6 - 0.6 * k), 8 * (1.6 - 0.6 * k), 0, 0, 7); x.stroke(); x.globalCompositeOperation = 'source-over'; }
     if (f.wheel) { const k = f.wheel, back = k.vx * f.face < 0 ? 1 : -1; for (let n = 4; n >= 0; n--) { x.globalAlpha = n ? 0.16 : 1; arts[f.i].wheel(x, k.x - k.vx * n * 0.8, k.y, k.rot - n * 0.3, k.rot); } x.globalAlpha = 1; void back; }
-    for (const q of f.bolts) if (q.t < 900) { const a = Math.atan2(-q.vy, q.vx); x.save(); x.translate(q.x, -q.y); x.rotate(a); x.globalCompositeOperation = 'lighter'; const L = q.cold ? 230 : 70, g = x.createLinearGradient(-L, 0, 0, 0); g.addColorStop(0, q.cold ? 'rgba(80,190,255,0)' : 'rgba(255,190,90,0)'); g.addColorStop(1, q.cold ? 'rgba(200,240,255,.95)' : 'rgba(255,226,160,.7)'); x.fillStyle = g; x.beginPath(); x.moveTo(-L, 0); x.lineTo(-6, q.cold ? -13 : -3); x.lineTo(4, 0); x.lineTo(-6, q.cold ? 13 : 3); x.fill(); x.globalCompositeOperation = 'source-over'; x.fillStyle = '#0a0403'; x.fillRect(-36, -2.6, 38, 5.2); x.fillStyle = q.cold ? '#d8f6ff' : '#ffe2ae'; x.beginPath(); x.moveTo(12, 0); x.lineTo(-2, -5.5); x.lineTo(-2, 5.5); x.fill(); x.fillRect(-34, -1, 30, 2); x.beginPath(); x.moveTo(-40, -6); x.lineTo(-28, 0); x.lineTo(-40, 6); x.lineTo(-35, 0); x.fill(); x.restore(); }
+    for (const q of f.bolts) if (q.t < 900 && (q.shot || q.rain)) { // buckshot spreads as it flies; rain comes down blue
+      x.save(); x.globalCompositeOperation = 'lighter'; x.lineCap = 'round';
+      if (q.rain) { const g = x.createLinearGradient(0, -q.y - 90, 0, -q.y); g.addColorStop(0, 'rgba(110,205,255,0)'); g.addColorStop(1, 'rgba(225,247,255,.95)'); x.strokeStyle = g; x.lineWidth = 5; x.beginPath(); x.moveTo(q.x, -q.y - 90); x.lineTo(q.x, -q.y); x.stroke(); }
+      else for (let i = -2; i <= 2; i++) { const L = Math.hypot(q.vx, q.vy) || 1, nx = -q.vy / L, ny = q.vx / L, o = i * (2 + q.t * 0.9), px = q.x + nx * o - (q.vx / L) * Math.abs(i) * 7, py = q.y + ny * o - (q.vy / L) * Math.abs(i) * 7; x.strokeStyle = `rgba(255,214,140,${Math.max(0, 1 - q.t / 24)})`; x.lineWidth = 3; x.beginPath(); x.moveTo(px - (q.vx / L) * 26, -(py - (q.vy / L) * 26)); x.lineTo(px, -py); x.stroke(); }
+      x.restore();
+    } else if (q.t < 900) { const a = Math.atan2(-q.vy, q.vx); x.save(); x.translate(q.x, -q.y); x.rotate(a); x.globalCompositeOperation = 'lighter'; const L = q.cold ? 230 : 70, g = x.createLinearGradient(-L, 0, 0, 0); g.addColorStop(0, q.cold ? 'rgba(80,190,255,0)' : 'rgba(255,190,90,0)'); g.addColorStop(1, q.cold ? 'rgba(200,240,255,.95)' : 'rgba(255,226,160,.7)'); x.fillStyle = g; x.beginPath(); x.moveTo(-L, 0); x.lineTo(-6, q.cold ? -13 : -3); x.lineTo(4, 0); x.lineTo(-6, q.cold ? 13 : 3); x.fill(); x.globalCompositeOperation = 'source-over'; x.fillStyle = '#0a0403'; x.fillRect(-36, -2.6, 38, 5.2); x.fillStyle = q.cold ? '#d8f6ff' : '#ffe2ae'; x.beginPath(); x.moveTo(12, 0); x.lineTo(-2, -5.5); x.lineTo(-2, 5.5); x.fill(); x.fillRect(-34, -1, 30, 2); x.beginPath(); x.moveTo(-40, -6); x.lineTo(-28, 0); x.lineTo(-40, 6); x.lineTo(-35, 0); x.fill(); x.restore(); }
     if (f.wave) { const v = f.wave, k = 1 - v.t / 36; x.globalCompositeOperation = 'lighter'; for (let n = 0; n < 5; n++) { x.globalAlpha = k * (1 - n * 0.19); x.strokeStyle = n ? '#4bb8ea' : '#f0fcff'; x.lineWidth = n ? 15 - n * 2 : 6; x.beginPath(); x.ellipse(v.x - v.dir * (52 + n * 13), -88, 58, 92, 0, v.dir > 0 ? -1.25 : Math.PI - 1.25, v.dir > 0 ? 1.25 : Math.PI + 1.25); x.stroke(); } x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; }
     if (f.broken > 0 && f.broken < 50 && f.state !== 'down') { const h = f.body.haR, k = f.broken / 50; x.fillStyle = '#d98c3c'; for (let n = 0; n < 7; n++) { const a = n * 0.9 + k * 5; gearPath(x, h.x + Math.cos(a) * k * 90, -h.y + Math.sin(a) * k * 90, 6, 8, a * 3, 3, 0.24); x.fill('evenodd'); } }
   }
-  fx.draw(x); stage.front(x, cam.x, tick); fx.text(x);
+  fx.draw(x); stage.front(x, cam.x, tick, vw, top); fx.text(x);
   x.setTransform(res, 0, 0, res, 0, 0); x.drawImage(vignette(), 0, 0, box.w, box.h); if (fx.white > 0.02) { x.fillStyle = `rgba(255,244,222,${fx.white * 0.6})`; x.fillRect(0, 0, box.w, box.h); }
   if (mode === 'fight' || mode === 'pause') { drawHud(x, m, box, tick, two); if (big.n && big.t > 0) banner(x, box, big.s, big.t, big.sub); if (mode === 'fight') drawControls(x, ctl, m, tick, ctl.touch); }
 }

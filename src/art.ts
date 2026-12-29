@@ -28,12 +28,13 @@ class Chain {
 export class FighterArt {
   private c = document.createElement('canvas'); private m = document.createElement('canvas'); private k = 0;
   private a!: Chain; private b!: Chain; private d!: Chain; private e!: Chain;
-  private spin = 0; private out: [number, number] = [0, 0]; hat = true; trail: { a: P2; b: P2; cold: boolean; on: boolean }[] = []; foot: { a: P2; b: P2; cold: boolean; on: boolean }[] = []; flash = 0; glow = 0; private t = 0;
+  private open = 0; private spin = 0; private out: [number, number] = [0, 0]; hat = true; trail: { a: P2; b: P2; cold: boolean; on: boolean }[] = []; foot: { a: P2; b: P2; cold: boolean; on: boolean }[] = []; flash = 0; glow = 0; private t = 0;
   constructor(private f: Fighter) { this.chains(); }
   private chains() {
     const id = this.f.spec.id;
     if (id === 'sol') { this.a = new Chain(6, 7.5, 0.93, 0.5); this.b = new Chain(6, 8.5, 0.93, 0.45); this.d = new Chain(7, 8, 0.94, 0.42); this.e = new Chain(6, 9, 0.9, 0.5); }
     else if (id === 'odile') { this.a = new Chain(6, 14, 0.88, 0.6); this.b = new Chain(6, 13, 0.87, 0.6); this.d = new Chain(6, 8, 0.86, 0.7); this.e = this.d; }
+    else if (id === 'wren') { this.a = new Chain(5, 11, 0.86, 0.6); this.b = new Chain(5, 9, 0.84, 0.55); this.d = new Chain(5, 8, 0.9, 0.12); this.e = this.d; }
     else { this.a = new Chain(6, 12, 0.89, 0.6); this.b = new Chain(6, 11, 0.88, 0.6); this.d = new Chain(8, 9, 0.93, 0.45); this.e = this.d; }
   }
   bind(f: Fighter) { this.f = f; this.chains(); this.hat = true; this.trail = []; this.foot = []; }
@@ -44,6 +45,7 @@ export class FighterArt {
     if (vane) { this.a.step({ x: b.hip.x + back * 8, y: b.hip.y + 6 }, wind); this.b.step({ x: b.hip.x - back * 2, y: b.hip.y + 4 }, wind); this.d.step({ x: b.neck.x + back * 6, y: b.neck.y + 3 }, wind * 2); }
     else if (f.spec.id === 'sol') { const F = this.frame(b), at = (a: number, h: number) => { const q = F(a, h); return { x: q[0], y: -q[1] }; }; this.a.step(at(-6, 12), wind); this.b.step(at(-11, 7), wind * 1.2); this.d.step(at(-12, 1), wind * 0.8); this.e.step({ x: b.hip.x + back * 9, y: b.hip.y + 7 }, wind * 1.6); }
     else if (f.spec.id === 'odile') { this.a.step({ x: b.hip.x + back * 8, y: b.hip.y + 8 }, wind); this.b.step({ x: b.hip.x - back * 3, y: b.hip.y + 5 }, wind); this.d.step({ x: b.shL.x + back * 5, y: b.shL.y + 5 }, wind * 1.7); }
+    else if (f.spec.id === 'wren') { this.a.step({ x: b.hip.x + back * 12, y: b.hip.y + 9 }, wind); this.b.step({ x: b.hip.x + back * 17, y: b.hip.y + 12 }, wind * 1.6); const q = this.frame(b)(-9, 15); this.d.step({ x: q[0], y: -q[1] }, wind * 3); const o = f.shade ? 1 : 0; this.open = lerp(this.open, o, o ? 0.5 : 0.28); }
     else if (f.spec.id === 'juno') { this.a.step({ x: b.hip.x + back * 7, y: b.hip.y + 9 }, wind * 1.5); const q = this.frame(b)(-16, 13); this.d.step({ x: q[0], y: -q[1] }, wind); }
     this.spin += 0.03 + f.steam * 0.0009 + (f.state === 'move' ? 0.16 : 0) + Math.abs(f.vx) * 0.02;
     this.flash = Math.max(0, this.flash - 1); this.glow = lerp(this.glow, f.steam >= 100 ? 1 : 0, 0.1);
@@ -84,6 +86,7 @@ export class FighterArt {
     const h = this.m.getContext('2d')!; h.setTransform(1, 0, 0, 1, 0, 0); h.globalCompositeOperation = 'source-over'; h.clearRect(0, 0, px, px); h.drawImage(this.c, 0, 0);
     h.globalCompositeOperation = 'source-in'; h.fillStyle = this.flash ? '#fff4dc' : this.glow > 0.05 && Math.sin(this.t / 5) > 0 ? COLD : '#ffab52'; h.fillRect(0, 0, px, px);
     const X = cx - BUF / 2, Y = -cy - BUF / 2, side = clamp((lightX - cx) / 120, -1, 1);
+    if (f.state === 'dash' || f.state === 'back' || f.hover > 0) for (const n of [4, 3, 2, 1]) { x.globalAlpha = 0.3 - n * 0.055; x.drawImage(this.m, X - f.vx * n * 1.7, Y, BUF, BUF); }
     x.globalAlpha = 0.95; x.drawImage(this.m, X + side * 1.5, Y - 1.3, BUF, BUF); x.globalAlpha = 1; x.drawImage(this.c, X, Y, BUF, BUF);
     if (this.flash > 0) { x.globalAlpha = this.flash / 7; x.drawImage(this.m, X, Y, BUF, BUF); x.globalAlpha = 1; }
   }
@@ -231,6 +234,55 @@ export class FighterArt {
     if (!ready) { g.fillStyle = 'rgba(255,224,160,.85)'; g.beginPath(); g.moveTo(6, -4); g.arc(6, -4, 10.4, -Math.PI / 2, -Math.PI / 2 + wound * Math.PI * 2); g.fill(); }
     g.strokeStyle = INK; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; g.lineWidth = i % 3 ? 0.9 : 1.8; g.beginPath(); g.moveTo(6 + Math.cos(a) * 9.6, -4 + Math.sin(a) * 9.6); g.lineTo(6 + Math.cos(a) * 7.4, -4 + Math.sin(a) * 7.4); g.stroke(); }
     const a = -Math.PI / 2 + (ready ? 0 : wound) * Math.PI * 2; g.lineWidth = 2.2; g.beginPath(); g.moveTo(6, -4); g.lineTo(6 + Math.cos(a) * 8, -4 + Math.sin(a) * 8); g.stroke(); g.restore();
+  }
+
+  // ── Wren: short jacket, a bustle that bounces, a tipped hat with one feather ──
+  private wren(g: C, B: Body) {
+    const F = this.frame(B), s = this.way, up = this.open > 0.15 && B.wp.y - B.haR.y > 30;
+    if (this.f.armed && up) this.parasol(g, B);
+    this.limb(g, B.hpL, B.knL, 11, 7, 1.6, FAR); this.limb(g, B.knL, B.anL, 6.6, 4.3, 1.6, FAR, 0.3); this.boot(g, B.knL, B.anL, B.toL, FAR, 5);
+    this.limb(g, B.shL, B.elL, 7.6, 5, 1, FAR); this.limb(g, B.elL, B.haL, 5.4, 4.2, 0.6, FAR); g.beginPath(); g.arc(B.haL.x, -B.haL.y, 5, 0, 7); g.fill();
+    // The bustle: two gathered layers off the back of the hip, the top one edged in brass
+    this.ribbon(g, this.a.p, 11, 17, FAR); this.ribbon(g, this.b.p, 10, 14, INK); g.beginPath(); g.ellipse(B.hip.x - s * 10, -(B.hip.y + 7), 13, 10, s * 0.5, 0, 7); g.fillStyle = INK; g.fill();
+    for (const [c, n, w, r] of [[FAR, this.a.p, 13, 6.5], [INK, this.b.p, 10, 6]] as const) if (n.length > 4) { const z = n[4], y = n[3], l = Math.hypot(z.x - y.x, z.y - y.y) || 1; g.fillStyle = c; for (const q of [-1, 0, 1]) { g.beginPath(); g.arc(z.x - ((z.y - y.y) / l) * q * w, -(z.y + ((z.x - y.x) / l) * q * w), r, 0, 7); g.fill(); } }
+    const bp = this.b.p; if (bp.length > 4) { const z = bp[4], y = bp[3], l = Math.hypot(z.x - y.x, z.y - y.y) || 1, nx = -(z.y - y.y) / l, ny = (z.x - y.x) / l; g.strokeStyle = BRASS; g.lineWidth = 1.5; g.beginPath(); for (let i = -2; i < 2; i++) { const p = (q: number): [number, number] => [z.x + nx * q * 6.5, -(z.y + ny * q * 6.5)]; g.moveTo(...p(i)); const m = p(i + 0.5); g.quadraticCurveTo(m[0] + (z.x - y.x) / l * 6, m[1] - (z.y - y.y) / l * 6, ...p(i + 1)); } g.stroke(); }
+    this.torso(g, B, 12, 7.2, 11.5);
+    this.limb(g, B.hpR, B.knR, 11.6, 7.4, 1.8, INK); this.limb(g, B.knR, B.anR, 6.8, 4.5, 1.8, INK, 0.3); this.boot(g, B.knR, B.anR, B.toR, INK, 5);
+    // Corset lacing, lit
+    g.strokeStyle = BRASS; g.lineWidth = 1.3; for (const q of [0.42, 0.53, 0.64, 0.75]) { const px = lerp(B.neck.x, B.hip.x, q) + s * 5, py = -lerp(B.neck.y, B.hip.y, q); g.beginPath(); g.moveTo(px - 3, py - 2.4); g.lineTo(px + 3, py + 2.4); g.moveTo(px + 3, py - 2.4); g.lineTo(px - 3, py + 2.4); g.stroke(); }
+    // Head: high collar, curls pinned low, a small hat tipped over the eye
+    this.limb(g, B.neck, B.head, 5.6, 5, 0, INK); g.fillStyle = INK; g.beginPath(); g.ellipse(B.head.x, -B.head.y, 9.4, 11.2, 0, 0, 7); g.fill();
+    g.beginPath(); g.moveTo(...F(-10, -25)); g.lineTo(...F(-11, -9)); g.lineTo(...F(-2, -13)); g.lineTo(...F(7, -12)); g.lineTo(...F(10, -24)); g.fill();
+    g.beginPath(); g.moveTo(...F(7.8, 2.5)); g.lineTo(...F(12.6, -2)); g.lineTo(...F(9.2, -3.4)); g.lineTo(...F(9.4, -9)); g.lineTo(...F(1, -10.4)); g.fill();
+    for (const [a, h, r] of [[-9, -2, 7.5], [-11, -9, 6.2], [-9, -15.5, 4.6]] as const) { const q = F(a, h); g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); }
+    this.ribbon(g, this.d.p, 3.4, 1.4, '#a34b3a');
+    g.fillStyle = INK; g.beginPath(); g.moveTo(...F(-15, 13)); g.quadraticCurveTo(...F(2, 12), ...F(19, 4)); g.quadraticCurveTo(...F(18, 8), ...F(11, 11)); g.lineTo(...F(8, 21)); g.quadraticCurveTo(...F(-2, 25), ...F(-9, 21)); g.lineTo(...F(-10, 14)); g.fill(); g.strokeStyle = '#c9745a'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(...F(-9, 15)); g.quadraticCurveTo(...F(2, 15), ...F(10, 11.6)); g.stroke();
+    const e = F(8.2, 1.4); this.lens(g, e[0], e[1], 2.3);
+    this.limb(g, B.shR, B.elR, 9, 5, 1.4, INK); g.beginPath(); g.arc(B.shR.x, -B.shR.y, 10, 0, 7); g.fill();
+    if (this.f.armed && !up) this.parasol(g, B);
+    this.limb(g, B.elR, B.haR, 5.8, 4.6, 0.8, INK); g.beginPath(); g.arc(B.haR.x, -B.haR.y, 5.4, 0, 7); g.fill();
+  }
+  /** Rifle stock, trigger, barrel, then the parasol itself: rose cloth, brass lace, a ball on every rib and a ring on the tip. */
+  private parasol(g: C, B: Body) {
+    const h = B.haR, dx = B.wp.x - h.x, dy = B.wp.y - h.y, L = Math.hypot(dx, dy); if (L < 6) return; const f = this.f, k = L / f.spec.len, o = this.open, cold = f.steam >= 100 || f.move?.tier === 3, hot = f.reload > 70, lace = cold ? '#a9e8ff' : '#f0b562';
+    g.save(); g.translate(h.x, -h.y); g.rotate(-Math.atan2(dy, dx)); if (f.face < 0) g.scale(1, -1); g.scale(k, 1); g.lineJoin = 'round';
+    // Stock
+    g.fillStyle = '#5a1d10'; g.strokeStyle = INK; g.lineWidth = 2.4; g.beginPath(); g.moveTo(3, -4); g.lineTo(-9, -3); g.lineTo(-33, 2); g.lineTo(-32, 13); g.lineTo(-12, 5); g.lineTo(-5, 7); g.lineTo(3, 4); g.closePath(); g.stroke(); g.fill(); g.strokeStyle = BRASS; g.lineWidth = 3; g.beginPath(); g.moveTo(-32.6, 2.4); g.lineTo(-31.6, 12.4); g.stroke();
+    // Lock, trigger guard, barrel
+    g.strokeStyle = INK; g.lineWidth = 7.5; g.beginPath(); g.moveTo(0, 0); g.lineTo(30, 0); g.stroke(); g.lineWidth = 4.6; g.beginPath(); g.moveTo(28, 0); g.lineTo(66, 0); g.stroke(); g.strokeStyle = '#e09440'; g.lineWidth = 3.4; g.beginPath(); g.moveTo(4, -1); g.lineTo(28, -1); g.stroke(); g.lineWidth = 1.8; g.beginPath(); g.moveTo(28, 0); g.lineTo(64, 0); g.stroke(); g.lineWidth = 1.6; g.beginPath(); g.arc(9, 5, 4.2, -0.2, Math.PI + 0.2); g.stroke(); g.fillStyle = PALE; g.beginPath(); g.moveTo(-2, -4); g.lineTo(-6, -10); g.lineTo(2, -5); g.fill();
+    // Cloth. Ribs turn when it spins; closed, it folds flat along the barrel.
+    const R = 4.4 + 43 * o, ex = lerp(24, 31, o), cx = 60, turn = f.state === 'move' ? this.t * 0.42 : this.t * 0.03, N = 10, ribs = Array.from({ length: N }, (_, i) => { const a = turn + (i / N) * Math.PI * 2; return { y: Math.sin(a) * R, x: ex + Math.cos(a) * 7 * o, near: Math.cos(a) < 0 }; });
+    const dome = () => { g.beginPath(); g.moveTo(ex, -R); g.quadraticCurveTo(lerp(44, 53, o), -R * 0.92, cx, -2.5); g.lineTo(cx, 2.5); g.quadraticCurveTo(lerp(44, 53, o), R * 0.92, ex, R); };
+    const paint = g.createLinearGradient(0, -R, 0, R); paint.addColorStop(0, cold ? '#7fb9cf' : '#d98468'); paint.addColorStop(0.45, cold ? '#4a7f95' : '#a84c3b'); paint.addColorStop(1, cold ? '#1d3f50' : '#4e1a17');
+    dome(); g.quadraticCurveTo(ex - 9 * o, 0, ex, -R); g.closePath(); g.strokeStyle = INK; g.lineWidth = 3.4; g.stroke(); g.fillStyle = paint; g.fill();
+    if (o > 0.25) {
+      g.fillStyle = 'rgba(38,10,8,.62)'; g.beginPath(); g.ellipse(ex, 0, 7.5 * o, R, 0, 0, 7); g.fill(); // the inside
+      g.lineWidth = 1.2; for (const r of ribs) { g.strokeStyle = r.near ? 'rgba(255,190,130,.5)' : 'rgba(40,10,8,.75)'; g.beginPath(); g.moveTo(r.x, r.y); if (r.near) g.lineTo(46, 0); else g.quadraticCurveTo(53, r.y * 0.92, cx, 0); g.stroke(); }
+      g.strokeStyle = lace; g.lineWidth = 2; g.beginPath(); ribs.forEach((r, i) => { const n = ribs[(i + 1) % N]; g.moveTo(r.x, r.y); g.quadraticCurveTo((r.x + n.x) / 2 + 5, (r.y + n.y) / 2, n.x, n.y); }); g.stroke();
+      g.fillStyle = lace; for (const r of ribs) { g.beginPath(); g.arc(r.x - 3.4, r.y * 1.03, 2.1, 0, 7); g.fill(); }
+    } else { g.strokeStyle = lace; g.lineWidth = 1.6; g.beginPath(); g.moveTo(ex + 2, -R); g.lineTo(ex, R); g.moveTo(40, -3.6); g.lineTo(38, 3.6); g.stroke(); }
+    g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.arc(70, 0, 4.4, 0, 7); g.stroke(); g.strokeStyle = lace; g.lineWidth = 2; g.stroke(); g.fillStyle = lace; g.beginPath(); g.moveTo(58, -4); g.lineTo(66, -1.6); g.lineTo(66, 1.6); g.lineTo(58, 4); g.fill();
+    if (hot) { g.globalAlpha = (f.reload - 70) / 20; g.fillStyle = '#fff0c8'; g.beginPath(); g.arc(68, 0, 6, 0, 7); g.fill(); g.globalAlpha = 1; } g.restore();
   }
 
   // ── Twelve: a clock that stood up. The face is its belly. ──
