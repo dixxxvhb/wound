@@ -3,7 +3,7 @@ import { mixBody, mixPose, solve, type Body, type JointName, type Pose } from '.
 import { sample, SPECS, type FighterId, type Hit, type Move, type Spec } from './moves';
 import { Ragdoll } from './ragdoll';
 
-export const EDGE = 500, ROUND = 120 * 60, WINS = 2, GRAV = 0.62;
+export const EDGE = 500, SPREAD = 720, ROUND = 120 * 60, WINS = 2, GRAV = 0.62;
 export interface Input { x: number; y: number; w: boolean; k: boolean; s: boolean }
 export const NONE: Input = { x: 0, y: 0, w: false, k: false, s: false };
 export type State = 'intro' | 'free' | 'air' | 'land' | 'move' | 'block' | 'hit' | 'dizzy' | 'down' | 'getup' | 'dash' | 'back' | 'win' | 'lose';
@@ -145,7 +145,7 @@ export class Match {
     const first = m.hits[0]?.from ?? m.throwAt ?? 0;
     if (f.t === Math.max(1, first - 3)) this.ev.push({ t: 'swing', who: f.i, heavy: !!m.heavy, metal: m.hits[0]?.limb === 'blade' || !!m.throwAt });
     if (m.throwAt === f.t) { f.wheel = { x: f.body.wp.x, y: 122, vx: f.face * 15, t: 0, hit: 0, rot: 0 }; this.ev.push({ t: 'throw', who: f.i }); }
-    if (m.waveAt === f.t) f.wave = { x: f.x + f.face * 60, dir: f.face, t: 0, hit: false };
+    if (m.waveAt === f.t) f.wave = { x: f.x + f.face * 85, dir: f.face, t: 0, hit: false };
     // Landing a move lets you flow into the next one: same button for the chain, a bigger move to finish.
     if (f.buf && f.t > first) {
       const b = f.buf, base = m.id[0] === 'P' ? 'w' : m.id[m.id.length - 1] === 'K' || m.id[0] === 'K' ? 'k' : 'w', still = !b.x && !b.y;
@@ -156,9 +156,11 @@ export class Match {
     if (!m.air && f.t >= m.total) f.set('free');
   }
 
-  /** Bodies cannot stand inside each other. */
+  /** Bodies cannot stand inside each other, or walk so far apart that both cannot be on screen. */
   private apart() {
-    const [a, b] = this.f; if ([a, b].some(f => f.state === 'down' || f.state === 'getup') || Math.abs(a.y - b.y) > 95) return;
+    const [a, b] = this.f, wide = Math.abs(b.x - a.x) - SPREAD;
+    if (wide > 0) for (const f of this.f) { const out = Math.sign(f.x - this.f[1 - f.i].x); if (f.vx * out > 0) f.x -= out * wide; }
+    if ([a, b].some(f => f.state === 'down' || f.state === 'getup') || Math.abs(a.y - b.y) > 95) return;
     const gap = 44, d = b.x - a.x, s = Math.sign(d) || (a.face > 0 ? 1 : -1);
     if (Math.abs(d) >= gap) return;
     const push = (gap - Math.abs(d)) / 2; a.x = clamp(a.x - s * push, -EDGE, EDGE); b.x = clamp(b.x + s * push, -EDGE, EDGE);
@@ -264,7 +266,7 @@ export class Match {
     this.stop = (h.stop ?? 7) + (crit ? 4 : 0);
     if (!o.broken) { o.grip -= (crit ? 38 : 0) + (head ? 12 : 0) + (h.super ? 60 : 0) + (h.knock ? 8 : 0); if (o.grip <= 0 && !o.wheel) { o.broken = 480; this.ev.push({ t: 'break', who: o.i, x: o.body.haR.x, y: o.body.haR.y }); } }
     if (o.hp <= 0 || h.knock || o.y > 0) {
-      const dead = o.hp <= 0, up = h.lift ?? (dead ? 6.5 : 4.2), push = dir * (h.kb * (h.lift ? 0.5 : 0.42) + (dead ? 2.5 : 1));
+      const dead = o.hp <= 0, up = h.lift ?? (dead ? 6.5 : 4.2), push = dir * (h.kb * (h.lift ? 0.5 : dead ? 0.3 : 0.42) + (dead ? 1.8 : 1));
       o.rag = new Ragdoll(o.body, o.last, push, up, c, dead ? 9 : 5); o.set('down');
       if (dead) { this.stop = 20; this.ev.push({ t: 'ko', who: o.i }); this.finish(f.i); }
       return;

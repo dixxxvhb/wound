@@ -1,0 +1,5 @@
+// Draws the app icon with the game's own wheel. Needs the dev server on 5195.
+import { chromium } from 'playwright'; import { writeFileSync } from 'node:fs';
+const b = await chromium.launch(), p = await b.newPage(); await p.goto('http://localhost:5195/'); await p.waitForTimeout(500);
+for (const n of [180, 192, 512]) { const d = await p.evaluate(async n => { const { FighterArt } = await import('/src/art.ts'), { Match } = await import('/src/sim.ts'), a = new FighterArt(new Match('juno', 'vane').f[0]), c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.scale(n / 100, n / 100); const g = x.createRadialGradient(50, 46, 4, 50, 46, 70); g.addColorStop(0, '#fff0c4'); g.addColorStop(0.35, '#ffb550'); g.addColorStop(0.75, '#c65a1e'); g.addColorStop(1, '#5a230f'); x.fillStyle = g; x.fillRect(0, 0, 100, 100); x.translate(50, 50); x.scale(1.12, 1.12); a.wheel(x, 0, 0, 1.12, 0.1); return c.toDataURL('image/png'); }, n); writeFileSync(`public/icon-${n}.png`, Buffer.from(d.split(',')[1], 'base64')); }
+await b.close();
