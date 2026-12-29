@@ -89,17 +89,18 @@ describe('rules', () => {
   it('a knocked-down fighter lands, lies still and gets up on the floor', () => { const m = ready(); run(m, 16, once({ k: true, y: -1 })); const seen = new Set<string>(); for (let t = 0; t < 160; t++) { m.step(NONE, NONE); seen.add(m.f[1].state); for (const j of JOINTS) expect(m.f[1].body[j].y).toBeGreaterThan(-6); } expect([...seen]).toEqual(expect.arrayContaining(['down', 'getup', 'free'])); });
 });
 
+const breathe = () => new Promise(r => setTimeout(r)); // lets the test runner hear from us during long runs
 describe('whole fights', () => {
   const play = (la: 0 | 1 | 2, lb: 0 | 1 | 2, seed: number, a: FighterId, b: FighterId) => {
     const m = new Match(a, b, seed), A = new Brain(0, la), B = new Brain(1, lb); let n = 0, best = 0, blocks = 0, hits = 0;
     while (m.phase !== 'over' && n++ < 60 * 60 * 9) { m.step(A.think(m), B.think(m)); for (const e of m.ev.splice(0)) { if (e.t === 'hit') { hits++; best = Math.max(best, e.combo); } if (e.t === 'block') blocks++; } for (const f of m.f) { expect(Math.abs(f.x)).toBeLessThanOrEqual(EDGE); expect(Number.isFinite(f.body.head.x)).toBe(true); } }
     return { over: m.phase === 'over', w: m.f[0].wins > m.f[1].wins ? 0 : 1, secs: n / 60, rounds: m.round, best, blocks, hits };
   };
-  it('always finish, and nobody is a sure win or a sure loss', () => {
+  it('always finish, and nobody is a sure win or a sure loss', async () => {
     const four = ORDER.filter(i => i !== 'twelve'), wins: Record<string, number> = {}, lines: string[] = [], N = 16; let games = 0;
-    for (const a of four) for (const b of four) if (a < b) { let w = 0, secs = 0; for (let s = 1; s <= N; s++) { const r = play(1, 1, s, s % 2 ? a : b, s % 2 ? b : a); expect(r.over).toBe(true); const won = (r.w === 0) === (s % 2 === 1); if (won) w++; secs += r.secs / r.rounds; } wins[a] = (wins[a] ?? 0) + w; wins[b] = (wins[b] ?? 0) + N - w; games++; lines.push(`${a} ${w} - ${N - w} ${b}, ${(secs / N).toFixed(0)} s a round`); }
+    for (const a of four) for (const b of four) if (a < b) { await breathe(); let w = 0, secs = 0; for (let s = 1; s <= N; s++) { const r = play(1, 1, s, s % 2 ? a : b, s % 2 ? b : a); expect(r.over).toBe(true); const won = (r.w === 0) === (s % 2 === 1); if (won) w++; secs += r.secs / r.rounds; } wins[a] = (wins[a] ?? 0) + w; wins[b] = (wins[b] ?? 0) + N - w; games++; lines.push(`${a} ${w} - ${N - w} ${b}, ${(secs / N).toFixed(0)} s a round`); }
     console.log(lines.join('\n') + '\n' + JSON.stringify(wins) + ` of ${N * 4} each`); for (const i of four) { expect(wins[i], i).toBeGreaterThan(N * 4 * 0.3); expect(wins[i], i).toBeLessThan(N * 4 * 0.7); }
   }, 120000);
-  it('Twelve is a real boss but can be beaten', () => { let w = 0; const N = 60; for (let s = 1; s <= N; s++) w += play(1, 1, s, ORDER[s % 5], 'twelve').w === 0 ? 1 : 0; console.log(`beat Twelve ${w}/${N}`); expect(w).toBeGreaterThan(N * 0.12); expect(w).toBeLessThan(N * 0.6); }, 120000);
+  it('Twelve is a real boss but can be beaten', async () => { let w = 0; const N = 60; for (let s = 1; s <= N; s++) { await breathe(); w += play(1, 1, s, ORDER[s % 5], 'twelve').w === 0 ? 1 : 0; } console.log(`beat Twelve ${w}/${N}`); expect(w).toBeGreaterThan(N * 0.12); expect(w).toBeLessThan(N * 0.6); }, 120000);
   it('Hard beats Easy', () => { let w = 0; for (let s = 1; s <= 16; s++) w += play(2, 0, s, s % 2 ? 'vane' : 'juno', s % 2 ? 'juno' : 'vane').w === 0 ? 1 : 0; console.log('Hard over Easy', w, '/ 16'); expect(w).toBeGreaterThan(12); }, 60000);
 });
