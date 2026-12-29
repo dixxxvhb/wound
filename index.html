@@ -21,12 +21,14 @@
       <section id="title" class="screen">
         <h1>Wound</h1>
         <p class="lead">The city runs on one great clock. Someone stole its heart, and now it stops every two minutes. Whoever is still standing when it does gets to wind it.</p>
-        <div class="row"><button id="solo" class="main">Fight</button><button id="duo">Two players, one keyboard</button></div>
+        <div class="row"><button id="climb" class="main">The climb</button><button id="solo">One fight</button><button id="duo">Two players, one keyboard</button></div>
         <div class="row small"><span>Opponent</span><div id="levels" role="radiogroup" aria-label="How good the opponent is"></div></div>
       </section>
       <section id="pick" class="screen" hidden>
-        <article data-id="vane"><h2>Vane</h2><p class="art">Karate, gear saber</p><p>The clock's keeper. Patient, long reach, hits like a door. He wants the heart back.</p><button class="main">Play as Vane</button></article>
-        <article data-id="juno"><h2>Juno</h2><p class="art">Tae kwon do, clock wheel</p><p>The thief. Quick, kicks in chains, throws the wheel and fights bare until it swings home.</p><button class="main">Play as Juno</button></article>
+        <article id="me"><div class="name"><button class="step" data-who="me" data-d="-1" aria-label="Previous fighter"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3 6 10l7 7"/></svg></button><h2></h2><button class="step" data-who="me" data-d="1" aria-label="Next fighter"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3l7 7-7 7"/></svg></button></div><p class="art"></p><p></p></article>
+        <div id="mid"><button id="room" aria-label="Change room"></button><button id="go" class="main">Fight</button></div>
+        <article id="them"><div class="name"><button class="step" data-who="them" data-d="-1" aria-label="Previous fighter"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3 6 10l7 7"/></svg></button><h2></h2><button class="step" data-who="them" data-d="1" aria-label="Next fighter"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3l7 7-7 7"/></svg></button></div><p class="art"></p><p></p></article>
+        <article id="floors"><h2>Four floors</h2><ol></ol></article>
         <button id="back" class="corner">Back</button>
       </section>
       <section id="pause" class="screen" hidden>
@@ -34,7 +36,8 @@
         <div class="row"><button id="resume" class="main">Keep fighting</button><button id="again">Start over</button><button id="sound">Sound on</button><button id="quit">Quit</button></div>
         <div id="moves"></div>
       </section>
-      <section id="over" class="screen" hidden><h2 id="won"></h2><p id="wonsub"></p><div class="row"><button id="rematch" class="main">Rematch</button><button id="swap">Change fighter</button></div></section>
+      <section id="card" class="screen" hidden><p class="top"></p><h2></h2><p class="text lead"></p><div class="row"><button class="main"></button><button></button></div></section>
+      <section id="over" class="screen" hidden><p class="top"></p><h2></h2><p class="text lead"></p><div class="row"><button class="main"></button><button></button></div></section>
       <p id="hint" hidden></p>
     </div>
     <script type="module" src="/src/main.ts"></script>

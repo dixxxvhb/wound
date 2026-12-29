@@ -43,6 +43,7 @@ export function drawControls(x: C, c: Controls, m: Match, t: number, touch: bool
     const on = [...c.down.values()].includes(b.b), full = f.steam >= 100, ready = b.b !== 's' || (full && f.armed), k = on ? 0.92 : 1; x.save(); x.translate(b.x, b.y); x.scale(k, k); x.globalAlpha = ready ? 0.96 : 0.5;
     x.fillStyle = on ? 'rgba(217,140,60,.6)' : b.b === 's' && full ? 'rgba(20,70,95,.75)' : 'rgba(20,8,4,.52)'; x.beginPath(); x.arc(0, 0, b.r, 0, 7); x.fill(); x.strokeStyle = b.b === 's' && full ? (Math.sin(t / 6) > 0 ? '#d8f6ff' : '#5fc4f0') : '#d98c3c'; x.lineWidth = 3; x.stroke();
     if (b.b === 's' && !full) { x.strokeStyle = '#ffc46a'; x.lineWidth = 4; x.beginPath(); x.arc(0, 0, b.r - 5, -Math.PI / 2, -Math.PI / 2 + (f.steam / 100) * Math.PI * 2); x.stroke(); }
+    if (b.b === 'w' && f.reload > 0 && f.armed) { x.strokeStyle = '#ffc46a'; x.lineWidth = 4; x.beginPath(); x.arc(0, 0, b.r - 5, -Math.PI / 2, -Math.PI / 2 + (1 - f.reload / (f.spec.wind || 1)) * Math.PI * 2); x.stroke(); x.globalAlpha = 0.6; }
     x.scale(b.r / 37, b.r / 37); x.fillStyle = x.strokeStyle = b.b === 's' && full ? '#e4f9ff' : '#ffe6bd'; x.lineCap = x.lineJoin = 'round'; icon(x, b.b === 'w' ? (f.armed ? f.spec.weapon : 'fist') : b.b === 'k' ? 'kick' : 'steam'); x.restore();
   }
   x.globalAlpha = 1;
@@ -50,6 +51,9 @@ export function drawControls(x: C, c: Controls, m: Match, t: number, touch: bool
 function icon(x: C, n: string) {
   if (n === 'saber') { x.beginPath(); x.moveTo(-14, 14); x.quadraticCurveTo(6, 2, 19, -19); x.lineTo(12, -16); x.quadraticCurveTo(0, 0, -17, 10); x.fill(); x.lineWidth = 4; x.beginPath(); x.moveTo(-18, 5); x.lineTo(-9, 17); x.moveTo(-14, 12); x.lineTo(-20, 19); x.stroke(); }
   else if (n === 'wheel') { gearPath(x, 0, 0, 18, 12, 0, 0, 0.16); x.moveTo(12, 0); x.arc(0, 0, 12, 0, 7, true); x.fill('evenodd'); x.lineWidth = 3.5; x.beginPath(); x.moveTo(0, 7); x.lineTo(0, -10); x.moveTo(-2, 0); x.lineTo(8, 4); x.stroke(); }
+  else if (n === 'blades') { for (const [a, b] of [[-8, -4], [7, 5]]) { x.beginPath(); x.moveTo(a - 4, b - 15); x.quadraticCurveTo(a + 13, b - 2, a + 3, b + 17); x.quadraticCurveTo(a + 4, b - 1, a - 4, b - 15); x.closePath(); x.lineWidth = 2.5; x.stroke(); x.fill(); } }
+  else if (n === 'crossbow') { x.lineWidth = 5; x.beginPath(); x.moveTo(-19, 1); x.lineTo(17, 1); x.moveTo(-15, 2); x.lineTo(-18, 13); x.stroke(); x.lineWidth = 3.4; x.beginPath(); x.moveTo(4, -17); x.quadraticCurveTo(17, -9, 13, 1); x.quadraticCurveTo(17, 10, 4, 18); x.stroke(); x.lineWidth = 1.6; x.beginPath(); x.moveTo(4, -17); x.lineTo(-8, 1); x.lineTo(4, 18); x.stroke(); }
+  else if (n === 'pendulum') { x.lineWidth = 4.5; x.beginPath(); x.moveTo(-15, -18); x.lineTo(5, 5); x.stroke(); x.beginPath(); x.arc(7, 8, 11.5, 0, 7); x.fill(); }
   else if (n === 'fist') { x.beginPath(); x.roundRect(-14, -10, 27, 20, 7); x.fill(); x.fillRect(-10, 6, 18, 11); x.strokeStyle = '#3a1a0c'; x.lineWidth = 2; for (const q of [-7, -0.5, 6]) { x.beginPath(); x.moveTo(q, -8); x.lineTo(q, 1); x.stroke(); } }
   else if (n === 'kick') { x.beginPath(); x.moveTo(-15, -19); x.lineTo(-1, -19); x.lineTo(1, 0); x.quadraticCurveTo(4, 5, 14, 6); x.quadraticCurveTo(21, 8, 20, 15); x.lineTo(-5, 15); x.lineTo(-6, 11); x.lineTo(-9, 15); x.lineTo(-16, 15); x.closePath(); x.fill(); }
   else { x.lineWidth = 4; for (const q of [-10, 0, 10]) { x.beginPath(); x.moveTo(q, 16); x.bezierCurveTo(q - 9, 7, q + 9, -3, q, -15); x.stroke(); } }

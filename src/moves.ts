@@ -1,7 +1,8 @@
 import type { Pose } from './skeleton';
 import { mixPose } from './skeleton';
 
-export type Limb = 'blade' | 'RF' | 'LF' | 'RH' | 'LH';
+/** RS and LS are the shins with blades on: longer reach than a bare foot, gone when the weapon is broken. */
+export type Limb = 'blade' | 'RF' | 'LF' | 'RH' | 'LH' | 'RS' | 'LS';
 /** high/mid: any block. low: only a crouching block. over: only a standing block. crush: opens any block. */
 export type Level = 'mid' | 'low' | 'over' | 'crush';
 export interface Hit { from: number; to: number; limb: Limb; dmg: number; level: Level; stun: number; kb: number; knock?: boolean; lift?: number; stop?: number; super?: boolean }
@@ -10,16 +11,22 @@ type Key = [number, Partial<Pose> | 'S', Ease?];
 export interface Move {
   id: string; total: number; clip: Clip; hits: Hit[]; dx: [number, number, number][]; tier: number;
   next?: string; air?: boolean; throwAt?: number; waveAt?: number; heavy?: boolean; hop?: [number, number, number];
+  /** Fires a bolt on frame `at`. `else` is what the button does while the crossbow is winding. */
+  shoot?: { at: number; y: number; vy: number; level: Level; cold?: boolean; else: string };
+  /** Shakes the floor on this frame: anyone near and not in the air is hit low. */
+  quake?: { at: number; reach: number; dmg: number };
+  /** Small hits hurt but do not stop it, until the swing is spent. */
+  armor?: boolean;
 }
 export interface Clip { at: number[]; pose: Pose[]; ease: Ease[] }
 
 const E: Record<Ease, (t: number) => number> = { lin: t => t, in: t => t * t, out: t => 1 - (1 - t) ** 3, io: t => t * t * (3 - 2 * t) };
 export function compile(stance: Pose, keys: Key[]): Clip {
   let cur = stance; const c: Clip = { at: [], pose: [], ease: [] };
-  let spin = 0;
+  let spin = 0, flip = 0;
   for (const [f, p, e] of keys) {
-    if (p !== 'S' && p.spin !== undefined) spin = p.spin;
-    cur = p === 'S' ? { ...stance, spin: Math.round(spin / 360) * 360 } : { ...cur, ...p };
+    if (p !== 'S') { spin = p.spin ?? spin; flip = p.flip ?? flip; }
+    cur = p === 'S' ? { ...stance, spin: Math.round(spin / 360) * 360, flip: Math.round(flip / 360) * 360 } : { ...cur, ...p };
     c.at.push(f); c.pose.push(cur); c.ease.push(e ?? 'io');
   }
   return c;
@@ -31,18 +38,18 @@ export function sample(c: Clip, f: number, from: Pose): Pose {
   return mixPose(a, c.pose[i], span <= 0 ? 1 : E[c.ease[i]]((f - t0) / span));
 }
 
-const base: Pose = {
+export const base: Pose = {
   h: [0, 82, 0], yaw: 0, tw: 0, lean: 5, side: 0, hd: 10, R: [28, -20, 10], L: [24, -20, -10], RF: [14, 8, 8], LF: [-14, 8, -8], RT: 0, LT: 0,
   kR: [1, 0.15, 0.35], kL: [1, 0.15, -0.35], eR: [-0.35, -1, 0.5], eL: [-0.35, -1, -0.5], b: [1, 0.3, 0], spin: 0, flip: 0,
 };
-export type FighterId = 'vane' | 'juno';
+export type FighterId = 'vane' | 'juno' | 'sol' | 'odile' | 'twelve';
 export interface Spec {
-  id: FighterId; name: string; art: string; weapon: 'saber' | 'wheel'; len: number; wr: number; walk: number; back: number; jump: number; hp: number;
+  id: FighterId; name: string; art: string; weapon: 'saber' | 'wheel' | 'blades' | 'crossbow' | 'pendulum'; size: number; bounce: number; sway?: Pose; wind?: number; len: number; wr: number; walk: number; back: number; jump: number; hp: number;
   stance: Pose; crouch: Pose; block: Pose; blockLow: Pose; rise: Pose; fall: Pose; hitHead: Pose; hitBody: Pose; hitLow: Pose; dizzy: Pose; kneel: Pose; dash: Pose; win: Clip; intro: Clip;
   moves: Record<string, Move>;
 }
 
-function build(stance: Pose, defs: Record<string, Omit<Move, 'id' | 'clip' | 'total' | 'dx'> & { keys: Key[]; dx?: Move['dx'] }>): Record<string, Move> {
+export function build(stance: Pose, defs: Record<string, Omit<Move, 'id' | 'clip' | 'total' | 'dx'> & { keys: Key[]; dx?: Move['dx'] }>): Record<string, Move> {
   const out: Record<string, Move> = {};
   for (const [id, d] of Object.entries(defs)) { const { keys, dx, ...r } = d; out[id] = { id, clip: compile(stance, keys), total: keys[keys.length - 1][0], dx: dx ?? [], ...r }; }
   return out;
@@ -119,16 +126,16 @@ const junoMoves = build(J, {
   P2: { tier: 1, next: 'K', hits: [{ from: 7, to: 10, limb: 'RH', dmg: 5, level: 'mid', stun: 21, kb: 5 }], dx: [[3, 8, 14]], keys: [[8, { R: [73, -2, 0], L: [4, -18, -10], tw: -50, yaw: 0, lean: 12, h: [8, 84, 0] }, 'in'], [11, {}], [23, 'S']] },
 });
 
-const reel = (s: Pose) => ({
+export const reel = (s: Pose) => ({
   hitHead: { ...s, lean: -26, hd: -50, h: [s.h[0] - 10, s.h[1] - 3, 0], R: [2, -14, 20], L: [-4, -22, -20], b: [0.2, 1, 0] } as Pose,
   hitBody: { ...s, lean: 34, hd: 30, h: [s.h[0] - 16, s.h[1] - 8, 0], R: [26, -40, 8], L: [20, -42, -6], b: [0.7, -0.5, 0] } as Pose,
   hitLow: { ...s, lean: 28, hd: 10, h: [s.h[0] - 4, s.h[1] - 22, 0], R: [34, -30, 14], L: [6, -44, -14], b: [0.9, 0.2, 0] } as Pose,
   dizzy: { ...s, lean: 18, hd: 40, h: [s.h[0] - 6, s.h[1] - 14, 0], R: [8, -56, 14], L: [2, -56, -14], b: [0.6, -1, 0] } as Pose,
   kneel: { ...s, lean: 34, hd: 10, h: [-6, 40, 0], RF: [24, 8, 8], LF: [-38, 12, -8], LT: -40, R: [24, -52, 10], L: [-10, -48, -12], b: [1, -0.05, 0] } as Pose,
 });
-export const SPECS: Record<FighterId, Spec> = {
+export const FIRST: Record<'vane' | 'juno', Spec> = {
   vane: {
-    id: 'vane', name: 'Vane', art: 'Karate', weapon: 'saber', len: 84, wr: 5, walk: 2.7, back: 2.2, jump: 11.4, hp: 100, stance: V, moves: vaneMoves, ...reel(V),
+    id: 'vane', name: 'Vane', art: 'Karate', weapon: 'saber', size: 1, bounce: 24, len: 84, wr: 5, walk: 2.7, back: 2.2, jump: 11.4, hp: 100, stance: V, moves: vaneMoves, ...reel(V),
     crouch: { ...V, h: [-6, 46, 0], lean: 20, R: [32, -24, 8], RF: [30, 8, 7], LF: [-28, 10, -9], LT: -25 },
     block: { ...V, h: [-8, 74, 0], lean: -4, R: [26, -10, 6], b: [0.18, 1, 0], L: [18, 4, -6], eL: [-0.2, -1, -0.5], tw: -30 },
     blockLow: { ...V, h: [-10, 46, 0], lean: 10, R: [30, -16, 6], b: [0.3, -1, 0], L: [16, -4, -6], LF: [-30, 10, -9], LT: -25 },
@@ -139,7 +146,7 @@ export const SPECS: Record<FighterId, Spec> = {
     intro: compile(V, [[1, { h: [0, 88, 0], RF: [10, 8, 7], LF: [-12, 8, -9], R: [2, -54, 14], L: [-6, -54, -12], b: [0.5, -1, 0], lean: 0, hd: 18 }], [44, {}], [62, { R: [10, 30, 8], b: [0.2, 1, 0], hd: 0 }], [84, 'S']]),
   },
   juno: {
-    id: 'juno', name: 'Juno', art: 'Tae kwon do', weapon: 'wheel', len: 20, wr: 33, walk: 3.2, back: 2.6, jump: 12.2, hp: 92, stance: J, moves: junoMoves, ...reel(J),
+    id: 'juno', name: 'Juno', art: 'Tae kwon do', weapon: 'wheel', size: 1, bounce: 7, len: 20, wr: 33, walk: 3.2, back: 2.6, jump: 12.2, hp: 92, stance: J, moves: junoMoves, ...reel(J),
     crouch: { ...J, h: [-4, 50, 0], lean: 18, LF: [22, 8, -6], RF: [-24, 12, 7], RT: -20 },
     block: { ...J, h: [-8, 84, 0], lean: -6, R: [24, -6, 6], b: [0.5, 0.6, 0], L: [22, 0, -6], tw: 10 },
     blockLow: { ...J, h: [-8, 50, 0], lean: 12, R: [26, -24, 6], b: [0.6, -0.8, 0], L: [18, -6, -6], RF: [-26, 12, 7], RT: -20 },

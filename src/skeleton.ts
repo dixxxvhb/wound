@@ -41,7 +41,7 @@ function reach(root: V3, target: V3, l1: number, l2: number, pole: V3): [V3, V3]
   return [add(add(root, mul(n, a)), mul(p, h)), add(root, d)];
 }
 
-export function solve(p: Pose, x: number, y: number, face: number, weaponLen: number): Body {
+export function solve(p: Pose, x: number, y: number, face: number, weaponLen: number, size = 1): Body {
   const chestUp: V3 = [Math.sin(p.lean * RAD), Math.cos(p.lean * RAD) * Math.cos(p.side * RAD), Math.sin(p.side * RAD)];
   const hip = p.h, neck = add(hip, mul(chestUp, BONE.spine));
   const hipSide = turn([0, 0, BONE.hip], p.yaw), shSide = turn([0, 0, BONE.sho], p.tw);
@@ -65,7 +65,7 @@ export function solve(p: Pose, x: number, y: number, face: number, weaponLen: nu
     let v = pts[k];
     if (p.spin) v = turn(v, p.spin);
     if (p.flip) { const hx = p.h[0], hy = p.h[1], dx = v[0] - hx, dy = v[1] - hy; v = [hx + dx * cf + dy * sf, hy - dx * sf + dy * cf, v[2]]; }
-    out[k] = { x: x + v[0] * face, y: y + v[1] };
+    out[k] = { x: x + v[0] * face * size, y: y + v[1] * size };
   }
   return out;
 }

@@ -1,14 +1,20 @@
-// Screens to look at. Usage: node scripts/shots.mjs [url]
-import { chromium, webkit, devices } from 'playwright';
+// Screens to look at, on a sideways phone. Usage: node scripts/shots.mjs [url]
+import { chromium } from 'playwright';
 const base = process.argv[2] || 'http://localhost:5195/', b = await chromium.launch(), errs = [];
-const page = async (o, br = b) => { const c = await br.newContext(o), p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text())); await p.goto(base); await p.waitForTimeout(900); return p; };
-const phone = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
-const p = await page(phone); await p.waitForTimeout(2600); await p.screenshot({ path: 'shots/1-title.png' });
-await p.locator('#solo').tap(); await p.waitForTimeout(700); await p.screenshot({ path: 'shots/2-pick.png' });
-await p.getByRole('button', { name: 'Play as Vane' }).tap(); await p.waitForTimeout(800); await p.screenshot({ path: 'shots/3-round.png' }); await p.waitForTimeout(1300);
+const c = await b.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+await p.goto(base); await p.waitForFunction(() => window.__wound?.stage.has('heart')); await p.waitForTimeout(1500); const shot = n => p.screenshot({ path: `shots/${n}.png` });
+await shot('1-title'); await p.locator('#solo').tap(); await p.waitForTimeout(500); await shot('2-pick'); await p.locator('#back').tap(); await p.locator('#climb').tap(); await p.waitForTimeout(400); await shot('3-climb'); await p.locator('#go').tap(); await p.waitForTimeout(500); await shot('4-card');
 // Freeze exact moments by stepping the game by hand.
-const pose = async (name, js) => { await p.evaluate(js); await p.screenshot({ path: `shots/${name}.png` }); };
-await p.evaluate(() => { const w = window.__wound; w.brains = [null, null]; window.requestAnimationFrame = () => 0; window.go = (n, inp) => { for (let i = 0; i < n; i++) { if (inp && i === 0) w.ctl.hit[0].add(inp); w.step(); } w.render(); }; window.set = (gap, o = {}) => { const [a, b] = w.m.f; w.m.stop = 0; for (const f of [a, b]) { f.hp = f.spec.hp; f.shown = f.hp; f.rag = null; f.pose = f.spec.stance; f.set('free'); f.y = 0; f.combo = 0; f.safe = 0; f.broken = 0; f.guard = 100; } a.x = -gap / 2; b.x = gap / 2; Object.assign(a, o); w.fx.bits = []; w.fx.words = []; for (let i = 0; i < 40; i++) w.step(); document.getElementById('hint').hidden = true; }; });
-await pose('4-stance', () => { set(170); go(1); }); await pose('5-cut', () => { set(110); go(12, 'w'); }); await pose('6-kick', () => { set(105); window.__wound.ctl.held[0].add('r'); go(1, 'k'); window.__wound.ctl.held[0].clear(); go(13); });
-await pose('7-steam', () => { set(190, { steam: 100 }); go(50, 's'); }); await pose('8-ko', () => { set(100); window.__wound.m.f[1].hp = 3; window.__wound.m.f[1].set('move'); window.__wound.m.f[1].move = window.__wound.m.f[1].spec.moves.W3; go(1, 'w'); for (let i = 0; i < 200 && window.__wound.m.phase !== 'ko'; i++) go(1); go(34); });
+await p.evaluate(() => {
+  const w = window.__wound; window.requestAnimationFrame = () => 0;
+  window.scene = (a, b, room, gap, act, frames, steam = 0) => { w.mine = a; w.foe = b; w.begin(); w.enter(room); w.brains = [null, null]; while (w.m.phase !== 'fight') w.step(); const [p, q] = w.m.f; p.x = -gap / 2; q.x = gap / 2; p.steam = steam; for (let i = 0; i < 45; i++) w.step(); q.set('move'); q.move = q.spec.moves.S; q.t = 60; act(w, p, q); for (let i = 0; i < frames; i++) w.step(); for (let i = 0; i < 40; i++) w.render(); document.getElementById('hint').hidden = true; };
+});
+const S = async (n, js) => { await p.evaluate(js); await shot(n); };
+const go = (f, id) => { f.set('move'); f.move = f.spec.moves[id]; };
+await S('5-sol-works', () => scene('sol', 'vane', 'works', 120, (w, p) => { p.set('move'); p.move = p.spec.moves.W3; }, 14));
+await S('6-odile-roofs', () => scene('odile', 'juno', 'roofs', 330, (w, p) => { p.set('move'); p.move = p.spec.moves.W1; }, 17));
+await S('7-twelve-heart', () => scene('vane', 'twelve', 'heart', 210, (w, p, q) => { q.set('move'); q.move = q.spec.moves.FW; }, 21));
+await S('8-quake', () => scene('sol', 'twelve', 'heart', 170, (w, p, q) => { q.set('move'); q.move = q.spec.moves.K; }, 24));
+await S('9-lance', () => scene('odile', 'sol', 'tower', 380, (w, p) => { p.steam = 100; p.set('move'); p.move = p.spec.moves.S; }, 33));
+await S('10-stand', () => scene('sol', 'odile', 'roofs', 200, (w, p, q) => { q.set('free'); }, 20));
 console.log(errs.length ? errs : 'no errors'); await b.close();

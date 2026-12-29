@@ -1,6 +1,7 @@
 import { clamp, lerp, rng, segSeg, type P2 } from './math';
 import { mixBody, mixPose, solve, type Body, type JointName, type Pose } from './skeleton';
-import { sample, SPECS, type FighterId, type Hit, type Move, type Spec } from './moves';
+import { SPECS } from './cast';
+import { sample, type FighterId, type Hit, type Move, type Spec } from './moves';
 import { Ragdoll } from './ragdoll';
 
 export const EDGE = 500, SPREAD = 720, ROUND = 120 * 60, WINS = 2, GRAV = 0.62;
@@ -13,6 +14,7 @@ export type Ev =
   | { t: 'swing'; who: number; heavy: boolean; metal: boolean } | { t: 'jump' | 'land' | 'dash' | 'step'; who: number; x: number }
   | { t: 'fall'; who: number; x: number; hard: number } | { t: 'break'; who: number; x: number; y: number } | { t: 'mend'; who: number }
   | { t: 'throw' | 'catch'; who: number } | { t: 'steam'; who: number } | { t: 'full'; who: number }
+  | { t: 'shoot'; who: number; cold: boolean; x: number; y: number } | { t: 'loaded'; who: number } | { t: 'quake'; who: number; x: number; reach: number } | { t: 'shrug'; who: number; x: number; y: number }
   | { t: 'round'; n: number } | { t: 'fight' } | { t: 'ko'; who: number } | { t: 'time' } | { t: 'bell'; left: number } | { t: 'over'; winner: number };
 
 type Btn = 'w' | 'k' | 's';
@@ -23,6 +25,7 @@ export class Fighter {
   move: Move | null = null; landed = new Set<number>(); touched = false; pose: Pose; from: Pose; body: Body; last: Body; rag: Ragdoll | null = null; ragBody: Body | null = null;
   buf: { b: Btn; x: number; y: number; n: number } | null = null; stun = 0; combo = 0; reel: 'hitHead' | 'hitBody' | 'hitLow' = 'hitBody'; low = false; phase = 0; wins = 0; safe = 0;
   wheel: { x: number; y: number; vx: number; t: number; hit: number; rot: number } | null = null; wave: { x: number; dir: number; t: number; hit: boolean } | null = null;
+  bolts: { x: number; y: number; vx: number; vy: number; t: number; cold: boolean; level: Hit['level']; hit: boolean }[] = []; reload = 0;
   tap = { dir: 0, t: 99, prev: 0 }; inp: Input = NONE; clock = 0;
   constructor(id: FighterId, public i: number) {
     this.spec = SPECS[id]; this.hp = this.shown = this.spec.hp; this.pose = this.from = this.spec.stance; this.face = i ? -1 : 1; this.x = i ? 120 : -120;
@@ -31,8 +34,12 @@ export class Fighter {
   get armed() { return !this.broken && !this.wheel; }
   get rooted() { return this.state === 'free'; }
   get crouching() { return this.low && (this.state === 'free' || this.state === 'block'); }
-  solve(p: Pose) { return solve(p, this.x, this.y, this.face, this.spec.len); }
-  set(s: State) { this.state = s; this.t = 0; const sp = this.pose.spin; this.from = { ...this.pose, spin: sp - 360 * Math.round(sp / 360), flip: 0 }; if (s !== 'move') this.move = null; }
+  solve(p: Pose) {
+    const b = solve(p, this.x, this.y, this.face, this.spec.len, this.spec.size);
+    if (this.spec.weapon === 'pendulum' && b.wp.y < 24) { const dy = Math.max(24 - b.haR.y, -1e3), L = Math.hypot(b.wp.x - b.haR.x, b.wp.y - b.haR.y); if (Math.abs(dy) < L) b.wp = { x: b.haR.x + (Math.sign(b.wp.x - b.haR.x) || this.face) * Math.sqrt(L * L - dy * dy), y: 24 }; } // the weight drags on the floor, not through it
+    return b;
+  }
+  set(s: State) { this.state = s; this.t = 0; const sp = this.pose.spin; this.from = { ...this.pose, spin: sp - 360 * Math.round(sp / 360), flip: this.pose.flip - 360 * Math.round(this.pose.flip / 360) }; if (s !== 'move') this.move = null; }
 }
 
 export class Match {
@@ -88,11 +95,12 @@ export class Match {
   private pick(f: Fighter): Move | null {
     const b = f.buf; if (!b) return null; const m = f.spec.moves;
     if (b.b === 's') { if (f.steam < 100 || !f.armed || f.y > 0) return null; return m.S; }
-    if (f.y > 0) return b.b === 'w' && f.armed ? m.AW : m.AK;
+    if (f.y > 0) return b.b === 'w' && f.armed ? this.loaded(f, m.AW) : m.AK;
     if (b.b === 'w' && !f.armed) return m.P1;
     const d = b.y < 0 ? 'D' : b.x > 0 ? 'F' : b.x < 0 ? 'B' : '';
-    return m[d + b.b.toUpperCase()] ?? m[b.b === 'w' ? 'W1' : 'K'];
+    return this.loaded(f, m[d + b.b.toUpperCase()] ?? m[b.b === 'w' ? 'W1' : 'K']);
   }
+  private loaded(f: Fighter, m: Move) { return m.shoot && f.reload > 0 && m.tier < 3 ? f.spec.moves[m.shoot.else] : m; }
   private start(f: Fighter, m: Move) {
     f.set('move'); f.move = m; f.landed.clear(); f.touched = false; f.buf = null; if (!m.air) f.vx = 0;
     if (m.tier === 3) { f.steam = 0; this.ev.push({ t: 'steam', who: f.i }); this.stop = 16; }
@@ -101,6 +109,7 @@ export class Match {
   private act(f: Fighter, o: Fighter) {
     f.t++; f.clock++; f.safe = Math.max(0, f.safe - 1);
     if (f.broken && --f.broken === 0) { f.grip = 100; this.ev.push({ t: 'mend', who: f.i }); }
+    if (f.reload && --f.reload === 0) this.ev.push({ t: 'loaded', who: f.i });
     if (f.state !== 'block') f.guard = Math.min(100, f.guard + 0.35);
     if (f.state !== 'hit' && f.state !== 'down' && f.state !== 'dizzy') f.combo = 0;
     const turnable = f.state === 'free' || f.state === 'land' || (f.state === 'getup' && f.t < 4);
@@ -142,9 +151,11 @@ export class Match {
   private moving(f: Fighter) {
     const m = f.move!;
     if (!m.air) { f.vx = 0; for (const [a, b, d] of m.dx) if (f.t > a && f.t <= b) f.vx = (f.face * d) / (b - a); }
-    const first = m.hits[0]?.from ?? m.throwAt ?? 0;
+    const first = m.hits[0]?.from ?? m.throwAt ?? m.shoot?.at ?? 0;
     if (f.t === Math.max(1, first - 3)) this.ev.push({ t: 'swing', who: f.i, heavy: !!m.heavy, metal: m.hits[0]?.limb === 'blade' || !!m.throwAt });
     if (m.throwAt === f.t) { f.wheel = { x: f.body.wp.x, y: 122, vx: f.face * 15, t: 0, hit: 0, rot: 0 }; this.ev.push({ t: 'throw', who: f.i }); }
+    if (m.shoot && m.shoot.at === f.t) { const h = f.body.haR, v = m.shoot.cold ? 21 : 17; f.bolts.push({ x: h.x + f.face * 34, y: h.y + (m.air ? -14 : 2), vx: f.face * (m.shoot.vy ? v * 0.8 : v), vy: m.shoot.vy, t: 0, cold: !!m.shoot.cold, level: m.shoot.level, hit: false }); f.reload = f.spec.wind ?? 0; this.ev.push({ t: 'shoot', who: f.i, cold: !!m.shoot.cold, x: h.x + f.face * 36, y: h.y }); }
+    if (m.quake && m.quake.at === f.t) this.quake(f, m.quake);
     if (m.waveAt === f.t) f.wave = { x: f.x + f.face * 85, dir: f.face, t: 0, hit: false };
     // Landing a move lets you flow into the next one: same button for the chain, a bigger move to finish.
     if (f.buf && f.t > first) {
@@ -156,12 +167,17 @@ export class Match {
     if (!m.air && f.t >= m.total) f.set('free');
   }
 
+  private quake(f: Fighter, q: NonNullable<Move['quake']>) {
+    const o = this.f[1 - f.i], x = f.x + f.face * 30; this.ev.push({ t: 'quake', who: f.i, x, reach: q.reach });
+    if (this.phase === 'fight' && this.open(o) && o.y <= 4 && Math.abs(o.x - x) < q.reach && o.state !== 'hit') this.land(f, o, { from: 0, to: 0, limb: 'RF', dmg: q.dmg, level: 'low', stun: 24, kb: 5, knock: true, stop: 8 }, { part: 'legs', x: o.x, y: 12 });
+  }
+
   /** Bodies cannot stand inside each other, or walk so far apart that both cannot be on screen. */
   private apart() {
     const [a, b] = this.f, wide = Math.abs(b.x - a.x) - SPREAD;
     if (wide > 0) for (const f of this.f) { const out = Math.sign(f.x - this.f[1 - f.i].x); if (f.vx * out > 0) f.x -= out * wide; }
     if ([a, b].some(f => f.state === 'down' || f.state === 'getup') || Math.abs(a.y - b.y) > 95) return;
-    const gap = 44, d = b.x - a.x, s = Math.sign(d) || (a.face > 0 ? 1 : -1);
+    const gap = 22 * (a.spec.size + b.spec.size) + (a.spec.size + b.spec.size - 2) * 30, d = b.x - a.x, s = Math.sign(d) || (a.face > 0 ? 1 : -1);
     if (Math.abs(d) >= gap) return;
     const push = (gap - Math.abs(d)) / 2; a.x = clamp(a.x - s * push, -EDGE, EDGE); b.x = clamp(b.x + s * push, -EDGE, EDGE);
     if (Math.abs(b.x - a.x) < gap - 0.01) { if (Math.abs(a.x) >= EDGE) b.x = a.x + s * gap; else a.x = b.x - s * gap; }
@@ -173,9 +189,9 @@ export class Match {
       case 'intro': p = sample(s.intro, f.t, f.from); break;
       case 'win': p = sample(s.win, f.t, f.from); break;
       case 'free': {
-        const g = f.low ? s.crouch : s.stance, c = f.clock; p = { ...g };
+        const c = f.clock, g = f.low ? s.crouch : s.sway && !f.vx ? mixPose(s.stance, s.sway, 0.5 - 0.5 * Math.cos(c / s.bounce)) : s.stance; p = { ...g };
         if (!f.low) {
-          const juno = s.id === 'juno', br = Math.sin(c / (juno ? 7 : 24)), up = juno ? Math.abs(br) * 4 - 2 : br * 1.3;
+          const juno = s.id === 'juno', br = Math.sin(c / s.bounce), up = juno ? Math.abs(br) * 4 - 2 : br * 1.3;
           p.h = [g.h[0], g.h[1] + up, 0]; p.R = [g.R[0], g.R[1] + br * (juno ? 1 : 1.6), g.R[2]]; p.L = [g.L[0] + (juno ? br * 1.5 : 0), g.L[1] - br, g.L[2]];
           if (f.vx) {
             const foot = (ph: number): [number, number] => { const q = ph - Math.floor(ph), A = 14; return q < 0.62 ? [A - (2 * A * q) / 0.62, 0] : [-A + (2 * A * (q - 0.62)) / 0.38, Math.sin(((q - 0.62) / 0.38) * Math.PI) * 8]; };
@@ -205,7 +221,8 @@ export class Match {
   }
 
   limb(f: Fighter, l: Hit['limb'], b = f.body): [P2, P2, number] {
-    if (l === 'blade') { const d = Math.hypot(b.wp.x - b.haR.x, b.wp.y - b.haR.y) || 1, e = f.spec.weapon === 'wheel' ? 14 : 0; return [b.haR, { x: b.wp.x + ((b.wp.x - b.haR.x) / d) * e, y: b.wp.y + ((b.wp.y - b.haR.y) / d) * e }, f.spec.weapon === 'wheel' ? 20 : 6]; }
+    if (l === 'blade') { const w = f.spec.weapon, d = Math.hypot(b.wp.x - b.haR.x, b.wp.y - b.haR.y) || 1, e = w === 'wheel' ? 14 : 0; return [b.haR, { x: b.wp.x + ((b.wp.x - b.haR.x) / d) * e, y: b.wp.y + ((b.wp.y - b.haR.y) / d) * e }, w === 'wheel' ? 20 : w === 'pendulum' ? 17 : w === 'crossbow' ? 9 : 6]; }
+    if (l === 'RS' || l === 'LS') { const k = l === 'RS' ? b.knR : b.knL, t = l === 'RS' ? b.toR : b.toL, d = Math.hypot(t.x - k.x, t.y - k.y) || 1; return [k, { x: t.x + ((t.x - k.x) / d) * 16, y: t.y + ((t.y - k.y) / d) * 16 }, 11]; }
     if (l === 'RF') return [b.knR, b.toR, 9]; if (l === 'LF') return [b.knL, b.toL, 9];
     return l === 'RH' ? [b.elR, b.haR, 11] : [b.elL, b.haL, 11];
   }
@@ -213,7 +230,7 @@ export class Match {
   private touch(a0: P2, a1: P2, b0: P2, b1: P2, r: number, o: Fighter): { part: 'head' | 'body' | 'legs'; x: number; y: number } | null {
     for (const [j, k, w, part] of CHUNK) for (let s = 1; s <= 4; s++) {
       const t = s / 4, p = { x: lerp(a0.x, b0.x, t), y: lerp(a0.y, b0.y, t) }, q = { x: lerp(a1.x, b1.x, t), y: lerp(a1.y, b1.y, t) }, h = segSeg(p, q, o.body[j], o.body[k]);
-      if (h.d < r + w) return { part, x: h.x, y: h.y };
+      if (h.d < r + w * o.spec.size) return { part, x: h.x, y: h.y };
     }
     return null;
   }
@@ -221,7 +238,7 @@ export class Match {
     if (f.state !== 'move' || this.phase !== 'fight') return;
     f.move!.hits.forEach((h, n) => {
       if (f.t < h.from || f.t > h.to || f.landed.has(n) || !this.open(o)) return;
-      if (h.limb === 'blade' && !f.armed) return;
+      if ((h.limb === 'blade' || h.limb === 'RS' || h.limb === 'LS') && !f.armed) return;
       const [p0, q0] = this.limb(f, h.limb, f.last), [p, q, r] = this.limb(f, h.limb), c = this.touch(p0, q0, p, q, r, o);
       if (c) { f.landed.add(n); f.touched = true; this.land(f, o, h, c); }
     });
@@ -242,6 +259,15 @@ export class Match {
       if (w.t > 22 && Math.hypot(w.x - home.x, w.y - home.y) < 34) { f.wheel = null; this.ev.push({ t: 'catch', who: f.i }); }
       else if (w.t > 150) f.wheel = null;
     }
+    for (const b of f.bolts) {
+      b.t++; const px = b.x, py = b.y; b.x += b.vx; b.y += b.vy;
+      if (!b.hit && this.phase === 'fight' && this.open(o)) {
+        const L = b.cold ? 60 : 30, u = { x: px - Math.sign(b.vx) * L, y: py }, c = this.touch(u, { x: px, y: py }, { x: b.x - Math.sign(b.vx) * L, y: b.y }, { x: b.x, y: b.y }, b.cold ? 13 : 4, o);
+        if (c) { b.hit = true; this.land(f, o, b.cold ? { from: 0, to: 0, limb: 'blade', dmg: 24, level: 'crush', stun: 40, kb: 13, knock: true, stop: 18, super: true } : { from: 0, to: 0, limb: 'blade', dmg: 8, level: b.level, stun: 22, kb: 7, stop: 7 }, c, Math.sign(b.vx)); if (!b.cold) b.t = 999; }
+      }
+      if (b.y < 3 && b.t < 900) b.t = 999;
+    }
+    f.bolts = f.bolts.filter(b => b.t < 90);
     const v = f.wave;
     if (v) {
       v.t++; v.x += v.dir * 11;
@@ -259,15 +285,17 @@ export class Match {
       if (o.guard > 0) { o.stun = 13 + (h.dmg >= 9 ? 5 : 0); const low = o.low; o.set('block'); o.low = low; o.vx = dir * (3 + h.kb * 0.35); if (Math.abs(o.x) > EDGE - 6 && !f.wheel) f.vx = -dir * 4; this.stop = 4; this.ev.push({ t: 'block', x: c.x, y: c.y, dir, who: o.i, metal: h.limb === 'blade' }); return; }
       o.guard = 0; o.set('dizzy'); o.stun = 75; o.vx = dir * 4; this.stop = 12; this.ev.push({ t: 'crush', x: c.x, y: c.y, who: o.i }); return;
     }
-    const counter = o.state === 'move', head = c.part === 'head', crit = counter && !h.super;
+    const spent = o.move ? o.t > (o.move.hits[o.move.hits.length - 1]?.to ?? 0) : true, tough = !!o.move?.armor && !spent && o.armed && h.dmg < 9 && !h.super && !h.lift;
+    const counter = o.state === 'move' && !tough, head = c.part === 'head', crit = counter && !h.super;
     const n = o.combo, dmg = Math.max(1, h.dmg * (head ? 1.3 : c.part === 'legs' ? 0.9 : 1) * (crit ? 1.35 : 1) * Math.pow(0.86, n));
     o.combo++; o.hp = Math.max(0, o.hp - dmg); f.steam = this.fill(f, dmg * 1.5 + 2); o.steam = this.fill(o, dmg * 0.9);
     this.ev.push({ t: 'hit', x: c.x, y: c.y, dir, dmg, heavy: h.dmg >= 9 || crit, head, crit, cold: !!h.super, limb: h.limb, who: o.i, combo: o.combo });
     this.stop = (h.stop ?? 7) + (crit ? 4 : 0);
     if (!o.broken) { o.grip -= (crit ? 38 : 0) + (head ? 12 : 0) + (h.super ? 60 : 0) + (h.knock ? 8 : 0); if (o.grip <= 0 && !o.wheel) { o.broken = 480; this.ev.push({ t: 'break', who: o.i, x: o.body.haR.x, y: o.body.haR.y }); } }
+    if (tough && o.hp > 0) { o.combo = 0; this.stop = 5; this.ev.push({ t: 'shrug', who: o.i, x: c.x, y: c.y }); return; }
     if (o.hp <= 0 || h.knock || o.y > 0) {
       const dead = o.hp <= 0, up = h.lift ?? (dead ? 6.5 : 4.2), push = dir * (h.kb * (h.lift ? 0.5 : dead ? 0.3 : 0.42) + (dead ? 1.8 : 1));
-      o.rag = new Ragdoll(o.body, o.last, push, up, c, dead ? 9 : 5); o.set('down');
+      o.rag = new Ragdoll(o.body, o.last, push / o.spec.size, up / o.spec.size, c, dead ? 9 : 5, o.spec.size); o.set('down');
       if (dead) { this.stop = 20; this.ev.push({ t: 'ko', who: o.i }); this.finish(f.i); }
       return;
     }

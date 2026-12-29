@@ -11,6 +11,7 @@ export class Fx {
   sparks(x: number, y: number, dir: number, n: number, col = 0, pow = 1) { for (let i = 0; i < n; i++) { const a = (Math.random() - 0.5) * 2.2 + (dir > 0 ? 0 : Math.PI), v = (3 + Math.random() * 9) * pow; this.add('spark', x, y, Math.cos(a) * v, Math.sin(a) * v + 2, 12 + Math.random() * 16, 1 + Math.random() * 1.6, col); } }
   steam(x: number, y: number, n: number, vx = 0, vy = 1.6, r = 12) { for (let i = 0; i < n; i++) this.add('steam', x + (Math.random() - 0.5) * 10, y, vx + (Math.random() - 0.5) * 2, vy * (0.5 + Math.random()), 40 + Math.random() * 40, r * (0.6 + Math.random() * 0.8)); }
   gears(x: number, y: number, n: number, dir: number) { for (let i = 0; i < n; i++) this.add('gear', x, y, dir * (1 + Math.random() * 6) + (Math.random() - 0.5) * 6, 4 + Math.random() * 8, 150 + Math.random() * 60, 4 + Math.random() * 7, 0, (Math.random() - 0.5) * 0.5); }
+  quake(x: number, reach: number) { for (let i = 0; i < 34; i++) { const d = Math.random() < 0.5 ? -1 : 1; this.add('dust', x + d * Math.random() * reach, 4, d * (1 + Math.random() * 5), 0.6 + Math.random() * 3.4, 34 + Math.random() * 26, 9 + Math.random() * 9); } for (let i = 0; i < 12; i++) this.sparks(x + (Math.random() - 0.5) * reach * 1.6, 3, Math.random() < 0.5 ? 1 : -1, 1, 2, 0.8); }
   word(s: string, x: number, y: number, big = false, cold = false) { y = Math.min(y, 184); this.words = this.words.filter(w => Math.abs(w.x - x) > 60 || w.t > 20); this.words.push({ s, x, y, t: 0, big, cold }); }
   step() {
     this.shake *= 0.86; this.punch *= 0.88; this.white *= 0.8;

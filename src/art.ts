@@ -27,23 +27,32 @@ class Chain {
 
 export class FighterArt {
   private c = document.createElement('canvas'); private m = document.createElement('canvas'); private k = 0;
-  private a = new Chain(6, 12, 0.89, 0.6); private b = new Chain(6, 11, 0.88, 0.6); private d = new Chain(8, 9, 0.93, 0.45);
-  private spin = 0; hat = true; trail: { a: P2; b: P2; cold: boolean; on: boolean }[] = []; foot: { a: P2; b: P2; cold: boolean; on: boolean }[] = []; flash = 0; glow = 0; private t = 0;
-  constructor(private f: Fighter) {}
-  bind(f: Fighter) { this.f = f; this.hat = true; this.trail = []; this.foot = []; }
+  private a!: Chain; private b!: Chain; private d!: Chain; private e!: Chain;
+  private spin = 0; private out: [number, number] = [0, 0]; hat = true; trail: { a: P2; b: P2; cold: boolean; on: boolean }[] = []; foot: { a: P2; b: P2; cold: boolean; on: boolean }[] = []; flash = 0; glow = 0; private t = 0;
+  constructor(private f: Fighter) { this.chains(); }
+  private chains() {
+    const id = this.f.spec.id;
+    if (id === 'sol') { this.a = new Chain(6, 7.5, 0.93, 0.5); this.b = new Chain(6, 8.5, 0.93, 0.45); this.d = new Chain(7, 8, 0.94, 0.42); this.e = new Chain(6, 9, 0.9, 0.5); }
+    else if (id === 'odile') { this.a = new Chain(6, 14, 0.88, 0.6); this.b = new Chain(6, 13, 0.87, 0.6); this.d = new Chain(6, 8, 0.86, 0.7); this.e = this.d; }
+    else { this.a = new Chain(6, 12, 0.89, 0.6); this.b = new Chain(6, 11, 0.88, 0.6); this.d = new Chain(8, 9, 0.93, 0.45); this.e = this.d; }
+  }
+  bind(f: Fighter) { this.f = f; this.chains(); this.hat = true; this.trail = []; this.foot = []; }
 
   step() {
     const f = this.f, b = f.body, back = -this.way, vane = f.spec.id === 'vane'; this.t++;
     const wind = Math.sin(this.t / 40) * 0.05 + back * 0.06;
     if (vane) { this.a.step({ x: b.hip.x + back * 8, y: b.hip.y + 6 }, wind); this.b.step({ x: b.hip.x - back * 2, y: b.hip.y + 4 }, wind); this.d.step({ x: b.neck.x + back * 6, y: b.neck.y + 3 }, wind * 2); }
-    else { this.a.step({ x: b.hip.x + back * 7, y: b.hip.y + 9 }, wind * 1.5); const q = this.frame(b)(-16, 13); this.d.step({ x: q[0], y: -q[1] }, wind); }
+    else if (f.spec.id === 'sol') { const F = this.frame(b), at = (a: number, h: number) => { const q = F(a, h); return { x: q[0], y: -q[1] }; }; this.a.step(at(-6, 12), wind); this.b.step(at(-11, 7), wind * 1.2); this.d.step(at(-12, 1), wind * 0.8); this.e.step({ x: b.hip.x + back * 9, y: b.hip.y + 7 }, wind * 1.6); }
+    else if (f.spec.id === 'odile') { this.a.step({ x: b.hip.x + back * 8, y: b.hip.y + 8 }, wind); this.b.step({ x: b.hip.x - back * 3, y: b.hip.y + 5 }, wind); this.d.step({ x: b.shL.x + back * 5, y: b.shL.y + 5 }, wind * 1.7); }
+    else if (f.spec.id === 'juno') { this.a.step({ x: b.hip.x + back * 7, y: b.hip.y + 9 }, wind * 1.5); const q = this.frame(b)(-16, 13); this.d.step({ x: q[0], y: -q[1] }, wind); }
     this.spin += 0.03 + f.steam * 0.0009 + (f.state === 'move' ? 0.16 : 0) + Math.abs(f.vx) * 0.02;
     this.flash = Math.max(0, this.flash - 1); this.glow = lerp(this.glow, f.steam >= 100 ? 1 : 0, 0.1);
     const mv = f.state === 'move' ? f.move! : null, cold = mv?.tier === 3;
     const live = (l: 'blade' | 'foot') => !!mv && mv.hits.some(h => (l === 'blade') === (h.limb === 'blade') && f.t >= h.from - 4 && f.t <= h.to + 3);
-    const L = Math.hypot(b.wp.x - b.haR.x, b.wp.y - b.haR.y) || 1, e = vane ? 0 : 1.5, tip = { x: b.wp.x + (b.wp.x - b.haR.x) * e, y: b.wp.y + (b.wp.y - b.haR.y) * e };
-    this.trail.push({ a: { x: lerp(b.haR.x, tip.x, vane ? 0.45 : 0.3), y: lerp(b.haR.y, tip.y, vane ? 0.45 : 0.3) }, b: tip, cold, on: L > 1 && f.armed && live('blade') }); if (this.trail.length > 11) this.trail.shift();
-    const h = mv?.hits.find(q => q.limb === 'LF' || q.limb === 'RF' || q.limb === 'LH' || q.limb === 'RH'), [p, q] = h?.limb === 'LF' ? [b.anL, b.toL] : h?.limb === 'LH' ? [b.elL, b.haL] : h?.limb === 'RH' ? [b.elR, b.haR] : [b.anR, b.toR];
+    const L = Math.hypot(b.wp.x - b.haR.x, b.wp.y - b.haR.y) || 1, e = f.spec.weapon === 'wheel' ? 1.5 : 0, inner = f.spec.weapon === 'wheel' ? 0.3 : f.spec.weapon === 'pendulum' ? 0.72 : 0.45, tip = { x: b.wp.x + (b.wp.x - b.haR.x) * e, y: b.wp.y + (b.wp.y - b.haR.y) * e };
+    this.trail.push({ a: { x: lerp(b.haR.x, tip.x, inner), y: lerp(b.haR.y, tip.y, inner) }, b: tip, cold, on: L > 1 && f.armed && live('blade') }); if (this.trail.length > 11) this.trail.shift();
+    const h = mv?.hits.find(q => q.limb !== 'blade' && f.t <= q.to + 3) ?? mv?.hits.find(q => q.limb !== 'blade'), past = (k: P2, t: P2): [P2, P2] => { const z = Math.hypot(t.x - k.x, t.y - k.y) || 1; return [{ x: lerp(k.x, t.x, 0.6), y: lerp(k.y, t.y, 0.6) }, { x: t.x + ((t.x - k.x) / z) * 18, y: t.y + ((t.y - k.y) / z) * 18 }]; };
+    const [p, q] = h?.limb === 'RS' ? past(b.knR, b.toR) : h?.limb === 'LS' ? past(b.knL, b.toL) : h?.limb === 'LF' ? [b.anL, b.toL] : h?.limb === 'LH' ? [b.elL, b.haL] : h?.limb === 'RH' ? [b.elR, b.haR] : [b.anR, b.toR];
     this.foot.push({ a: p, b: q, cold, on: live('foot') && !!h }); if (this.foot.length > 9) this.foot.shift();
   }
 
@@ -62,7 +71,7 @@ export class FighterArt {
         }
       }
     };
-    draw(this.trail, 0.75, 3); draw(this.foot, 0.45, 2);
+    draw(this.trail, 0.75, 3); draw(this.foot, this.f.spec.weapon === 'blades' ? 0.7 : 0.45, 2.4);
   }
 
   draw(x: C, scale: number, lightX: number) {
@@ -70,7 +79,7 @@ export class FighterArt {
     if (this.k !== k) { this.k = k; this.c.width = this.c.height = this.m.width = this.m.height = px; }
     const g = this.c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, px, px);
     g.setTransform(k, 0, 0, k, (BUF / 2 - cx) * k, (BUF / 2 + cy) * k); g.lineCap = g.lineJoin = 'round';
-    if (f.spec.id === 'vane') this.vane(g, B); else this.juno(g, B);
+    this[f.spec.id](g, B);
     // Light from the clock catches the edge that faces it.
     const h = this.m.getContext('2d')!; h.setTransform(1, 0, 0, 1, 0, 0); h.globalCompositeOperation = 'source-over'; h.clearRect(0, 0, px, px); h.drawImage(this.c, 0, 0);
     h.globalCompositeOperation = 'source-in'; h.fillStyle = this.flash ? '#fff4dc' : this.glow > 0.05 && Math.sin(this.t / 5) > 0 ? COLD : '#ffab52'; h.fillRect(0, 0, px, px);
@@ -150,6 +159,115 @@ export class FighterArt {
     g.strokeStyle = cold ? COLD : '#e08a3c'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(-2 * k, -9); g.lineTo(30 * k, -8.6); g.stroke(); g.fillStyle = '#e08a3c'; g.fillRect(28 * k, -11.5, 9 * k, 5.6);
     g.strokeStyle = BRASS; g.lineWidth = 2.4; g.beginPath(); g.ellipse(4 * k, 0, 15 * k, 15.5, 0, 0.35, 5.2); g.stroke();
     g.fillStyle = INK; g.fillRect(-19 * k, -3, 26 * k, 6); cogs(false); g.restore();
+  }
+
+  // ── Sol: bare arms, wide trousers, locs, spring blades strapped to the shins ──
+  private sol(g: C, B: Body) {
+    const F = this.frame(B), far = (c: string, hp: P2, kn: P2, an: P2, to: P2) => {
+      this.limb(g, hp, kn, 12, 10, 3, c); this.limb(g, kn, { x: lerp(kn.x, an.x, 0.62), y: lerp(kn.y, an.y, 0.62) }, 10, 11.5, 1.5, c, 0.6); this.limb(g, kn, an, 6, 4.6, 1.5, c); this.boot(g, kn, an, to, c, 1);
+    };
+    far(FAR, B.hpL, B.knL, B.anL, B.toL); if (this.f.armed) this.shin(g, B.knL, B.anL, B.toL, true, 1);
+    this.limb(g, B.shL, B.elL, 7.6, 6, 2, FAR); this.limb(g, B.elL, B.haL, 6.8, 4.8, 1.6, FAR); g.beginPath(); g.arc(B.haL.x, -B.haL.y, 5.8, 0, 7); g.fill();
+    this.ribbon(g, this.e.p, 4, 6, INK, false);
+    for (const c of [this.d, this.b, this.a]) { this.ribbon(g, c.p, 4.2, 2.6, INK); const q = c.p[4]; if (q) { g.fillStyle = BRASS; g.beginPath(); g.arc(q.x, -q.y, 2.2, 0, 7); g.fill(); } }
+    this.torso(g, B, 15.5, 9.5, 11);
+    // One strap across the back, one gear in the ribs
+    const cx = lerp(B.neck.x, B.hip.x, 0.4), cy = lerp(B.neck.y, B.hip.y, 0.4); this.works(g, cx, cy, 8, 9, -1.2);
+    far(INK, B.hpR, B.knR, B.anR, B.toR); if (this.f.armed) this.shin(g, B.knR, B.anR, B.toR, false, 0);
+    // Head: headband with one lit stone, locs swept back
+    this.limb(g, B.neck, B.head, 7, 6.5, 0, INK); g.fillStyle = INK; g.beginPath(); g.ellipse(B.head.x, -B.head.y, 10, 11.4, 0, 0, 7); g.fill();
+    g.beginPath(); g.moveTo(...F(8.4, 2)); g.lineTo(...F(12.8, -2.4)); g.lineTo(...F(9.8, -4)); g.lineTo(...F(10.4, -9.6)); g.lineTo(...F(1, -11)); g.fill();
+    g.beginPath(); g.moveTo(...F(10.5, 5)); g.quadraticCurveTo(...F(9, 16), ...F(-4, 15.5)); g.quadraticCurveTo(...F(-16, 14), ...F(-14.5, 0)); g.lineTo(...F(-9, -6)); g.fill();
+    g.strokeStyle = BRASS; g.lineWidth = 2.2; g.beginPath(); g.moveTo(...F(-13, 4.5)); g.lineTo(...F(10.8, 6.8)); g.stroke(); const e = F(10, 6.6); this.lens(g, e[0], e[1], 2.2);
+    this.limb(g, B.shR, B.elR, 8.6, 6.4, 2.4, INK); g.beginPath(); g.arc(B.shR.x, -B.shR.y, 9.6, 0, 7); g.fill(); this.limb(g, B.elR, B.haR, 7.2, 5, 1.8, INK); g.beginPath(); g.arc(B.haR.x, -B.haR.y, 6, 0, 7); g.fill();
+    g.strokeStyle = BRASS; g.lineWidth = 2; const bx = lerp(B.elR.x, B.haR.x, 0.78), by = lerp(B.elR.y, B.haR.y, 0.78), d = Math.hypot(B.haR.x - B.elR.x, B.haR.y - B.elR.y) || 1, nx = -(B.haR.y - B.elR.y) / d * 5.6, ny = (B.haR.x - B.elR.x) / d * 5.6; g.beginPath(); g.moveTo(bx + nx, -(by + ny)); g.lineTo(bx - nx, -(by - ny)); g.stroke();
+  }
+  /** A coil at the knee drives a curved blade down the front of the shin and out past the toe. */
+  private shin(g: C, k: P2, a: P2, t: P2, far: boolean, leg: 0 | 1) {
+    const dx = a.x - k.x, dy = a.y - k.y, L = Math.hypot(dx, dy) || 1, toe = (t.x - a.x) * -dy + (t.y - a.y) * dx, s = toe > 0 ? 1 : -1, cold = this.f.steam >= 100 || this.f.move?.tier === 3;
+    // Folded along the shin until the leg comes up, and never through the floor.
+    const room = dy < -1 ? (k.y - 3) * L / -dy - L : 99, want = this.f.state === 'move' && a.y > 24 ? 27 : -7; this.out[leg] = Math.min(lerp(this.out[leg], want, 0.4), room); const E = L + this.out[leg];
+    g.save(); g.translate(k.x, -k.y); g.rotate(-Math.atan2(dy, dx)); g.scale(1, -s); if (far) g.globalAlpha = 0.85; // blade side is +y
+    g.beginPath(); g.moveTo(4, 9); g.quadraticCurveTo(E * 0.45, 21, E, 15); g.quadraticCurveTo(E * 0.52, 10, 8, 5); g.closePath(); g.strokeStyle = INK; g.lineWidth = 3.4; g.stroke(); g.fillStyle = cold ? '#d8f6ff' : far ? '#c98a4a' : '#f7dcae'; g.fill();
+    g.strokeStyle = INK; g.lineWidth = 5.4; g.beginPath(); for (let i = 0; i <= 8; i++) g.lineTo(3 + i * 2.6, i % 2 ? 11 : 4); g.stroke(); g.strokeStyle = cold ? COLD : BRASS; g.lineWidth = 2.2; g.stroke();
+    g.fillStyle = BRASS; for (const q of [0.42, 0.78]) g.fillRect(L * q, -7, 4, 17); g.restore();
+  }
+
+  // ── Odile: long coat, half cape, hair pinned up with clock hands ──
+  private odile(g: C, B: Body) {
+    const F = this.frame(B), s = this.way;
+    this.limb(g, B.hpL, B.knL, 9.8, 6.8, 1.2, FAR); this.limb(g, B.knL, B.anL, 6.8, 4.4, 1.6, FAR, 0.3); this.boot(g, B.knL, B.anL, B.toL, FAR, 4.5);
+    this.limb(g, B.shL, B.elL, 6.8, 5.2, 0.8, FAR); this.limb(g, B.elL, B.haL, 6.4, 4.4, 0.6, FAR); g.beginPath(); g.arc(B.haL.x, -B.haL.y, 5, 0, 7); g.fill();
+    this.ribbon(g, this.b.p, 7, 9, FAR); this.ribbon(g, this.a.p, 8, 11, INK);
+    this.torso(g, B, 12, 8.2, 10.5);
+    this.limb(g, B.hpR, B.knR, 10.4, 7.2, 1.4, INK); this.limb(g, B.knR, B.anR, 7.2, 4.6, 1.8, INK, 0.3); this.boot(g, B.knR, B.anR, B.toR, INK, 4.5);
+    // Coat buttons are small lit dials; the half cape hangs off the far shoulder
+    for (const q of [0.34, 0.5, 0.66]) { g.fillStyle = BRASS; g.beginPath(); g.arc(lerp(B.neck.x, B.hip.x, q) + s * 7, -lerp(B.neck.y, B.hip.y, q), 1.8, 0, 7); g.fill(); }
+    this.ribbon(g, this.d.p, 9, 12, INK, false); g.strokeStyle = BRASS; g.lineWidth = 1.6; g.beginPath(); const dp = this.d.p; if (dp.length > 5) { const z = dp[5], y = dp[4], l = Math.hypot(z.x - y.x, z.y - y.y) || 1, nx = -(z.y - y.y) / l * 11, ny = (z.x - y.x) / l * 11; g.moveTo(z.x + nx, -(z.y + ny)); g.lineTo(z.x - nx, -(z.y - ny)); } g.stroke();
+    this.limb(g, B.neck, B.head, 5.8, 5.2, 0, INK); g.fillStyle = INK; g.beginPath(); g.ellipse(B.head.x, -B.head.y, 9.2, 11.2, 0, 0, 7); g.fill();
+    g.beginPath(); g.moveTo(...F(-11, -27)); g.lineTo(...F(-13, -7)); g.lineTo(...F(-2, -13)); g.lineTo(...F(8, -11)); g.lineTo(...F(11, -25)); g.fill();
+    g.beginPath(); g.moveTo(...F(7.8, 2.5)); g.lineTo(...F(12.8, -2)); g.lineTo(...F(9.2, -3.4)); g.lineTo(...F(9.6, -9.4)); g.lineTo(...F(1, -10.4)); g.fill();
+    // Hair up in a high knot
+    g.beginPath(); g.moveTo(...F(9.4, 4)); g.quadraticCurveTo(...F(10, 14), ...F(0, 15)); g.quadraticCurveTo(...F(-15, 14), ...F(-13, -2)); g.lineTo(...F(-6, -7)); g.fill(); const k = F(-9, 18); g.beginPath(); g.ellipse(k[0], k[1], 9.5, 8, s * 0.5, 0, 7); g.fill();
+    g.fillStyle = PALE; g.beginPath(); g.moveTo(...F(4, 12)); g.lineTo(...F(-22, 22)); g.lineTo(...F(-27, 25.5)); g.lineTo(...F(-21, 25)); g.lineTo(...F(4, 13.6)); g.fill(); // one clock hand, right through the knot
+    g.fillStyle = INK; g.beginPath(); g.ellipse(k[0], k[1], 7, 5.6, s * 0.5, 0, 7); g.fill();
+    const e = F(8.4, 1.6); g.strokeStyle = BRASS; g.lineWidth = 1.6; g.beginPath(); g.arc(e[0], e[1], 4, 0, 7); g.stroke(); this.lens(g, e[0], e[1], 2.4);
+    this.limb(g, B.shR, B.elR, 7.6, 5.6, 1, INK); g.beginPath(); g.arc(B.shR.x, -B.shR.y, 9, 0, 7); g.fill();
+    if (this.f.armed) this.crossbow(g, B);
+    this.limb(g, B.elR, B.haR, 6.8, 4.8, 0.8, INK); g.beginPath(); g.arc(B.haR.x, -B.haR.y, 5.6, 0, 7); g.fill();
+  }
+  /** The face on its side is the reload: the hand goes once round, then the string is back and it can shoot. */
+  private crossbow(g: C, B: Body) {
+    const h = B.haR, dx = B.wp.x - h.x, dy = B.wp.y - h.y, L = Math.hypot(dx, dy); if (L < 4) return; const f = this.f, k = L / f.spec.len, wound = 1 - f.reload / (f.spec.wind || 1), ready = f.reload <= 0, cold = f.steam >= 100 || f.move?.tier === 3;
+    g.save(); g.translate(h.x, -h.y); g.rotate(-Math.atan2(dy, dx)); if (f.face < 0) g.scale(1, -1); g.scale(k, 1);
+    // Stock, grip, barrel
+    g.fillStyle = INK; g.beginPath(); g.roundRect(-16, -9, 56, 9, 3); g.fill(); g.beginPath(); g.moveTo(-16, -8); g.lineTo(-25, -4); g.lineTo(-24, 5); g.lineTo(-12, 0); g.fill(); g.strokeStyle = BRASS; g.lineWidth = 1.8; g.beginPath(); g.moveTo(16, -7); g.lineTo(39, -7); g.stroke();
+    // Bow and string
+    const back = 26 - 22 * wound; g.strokeStyle = INK; g.lineWidth = 7; const bow = () => { g.beginPath(); g.moveTo(26 - wound * 3, -31 + wound * 3); g.quadraticCurveTo(40, -20, 38, -5); g.quadraticCurveTo(40, 11, 26 - wound * 3, 21 - wound * 3); g.stroke(); }; bow(); g.strokeStyle = '#e09440'; g.lineWidth = 3; bow();
+    g.strokeStyle = cold ? COLD : PALE; g.lineWidth = 1.3; g.beginPath(); g.moveTo(26 - wound * 3, -31 + wound * 3); g.lineTo(back, -7); g.lineTo(26 - wound * 3, 21 - wound * 3); g.stroke();
+    if (ready || cold) { g.strokeStyle = INK; g.lineWidth = 5; g.beginPath(); g.moveTo(4, -9); g.lineTo(48, -9); g.stroke(); g.strokeStyle = cold ? '#d8f6ff' : '#ffe2ae'; g.lineWidth = 2.4; g.stroke(); g.fillStyle = cold ? '#d8f6ff' : '#ffe2ae'; g.beginPath(); g.moveTo(55, -9); g.lineTo(45, -13); g.lineTo(45, -5); g.fill(); }
+    // Clock face
+    g.fillStyle = INK; gearPath(g, 6, -4, 14.5, 14, this.spin * 0.6, 0, 0.14); g.fill(); g.fillStyle = cold ? '#a9e8ff' : ready ? '#ffd587' : '#b8672c'; g.beginPath(); g.arc(6, -4, 10.4, 0, 7); g.fill();
+    if (!ready) { g.fillStyle = 'rgba(255,224,160,.85)'; g.beginPath(); g.moveTo(6, -4); g.arc(6, -4, 10.4, -Math.PI / 2, -Math.PI / 2 + wound * Math.PI * 2); g.fill(); }
+    g.strokeStyle = INK; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; g.lineWidth = i % 3 ? 0.9 : 1.8; g.beginPath(); g.moveTo(6 + Math.cos(a) * 9.6, -4 + Math.sin(a) * 9.6); g.lineTo(6 + Math.cos(a) * 7.4, -4 + Math.sin(a) * 7.4); g.stroke(); }
+    const a = -Math.PI / 2 + (ready ? 0 : wound) * Math.PI * 2; g.lineWidth = 2.2; g.beginPath(); g.moveTo(6, -4); g.lineTo(6 + Math.cos(a) * 8, -4 + Math.sin(a) * 8); g.stroke(); g.restore();
+  }
+
+  // ── Twelve: a clock that stood up. The face is its belly. ──
+  private twelve(g: C, B: Body) {
+    const F = this.frame(B), s = this.way, iron = (a: P2, b: P2, r0: number, r1: number, c: string) => { this.limb(g, a, b, r0, r1, 2, c); };
+    const leg = (hp: P2, kn: P2, an: P2, to: P2, c: string) => { iron(hp, kn, 20, 14, c); iron(kn, an, 14, 12, c); const dx = to.x - an.x, dy = to.y - an.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d; g.lineWidth = 17; g.strokeStyle = c; g.lineCap = 'butt'; g.beginPath(); g.moveTo(an.x - ux * 15, -(an.y - uy * 15 - 1)); g.lineTo(to.x + ux * 9, -(to.y + uy * 9 + 3)); g.stroke(); g.lineCap = 'round'; };
+    leg(B.hpL, B.knL, B.anL, B.toL, FAR); iron(B.shL, B.elL, 16, 12, FAR); iron(B.elL, B.haL, 14, 12, FAR); g.beginPath(); g.arc(B.haL.x, -B.haL.y, 14, 0, 7); g.fill();
+    const ux = (B.neck.x - B.hip.x) / 62, uy = (B.neck.y - B.hip.y) / 62, at = (a: number, h: number): P2 => ({ x: B.hip.x + s * uy * a + ux * h, y: B.hip.y - s * ux * a + uy * h });
+    // Two stacks off the shoulders
+    g.strokeStyle = INK; g.lineCap = 'butt'; for (const [a, h, w] of [[-24, 88, 11], [-9, 97, 9]] as const) { const p = at(a, 40), q = at(a - 3, h), r = at(a - 2.6, h - 7); g.lineWidth = w; g.beginPath(); g.moveTo(p.x, -p.y); g.lineTo(q.x, -q.y); g.stroke(); g.lineWidth = w + 5; g.beginPath(); g.moveTo(r.x, -r.y); g.lineTo(q.x, -q.y); g.stroke(); } g.lineCap = 'round';
+    // Barrel of a body
+    const c = at(3, 27); g.fillStyle = INK; g.beginPath(); g.ellipse(c.x, -c.y, 41, 45, -Math.atan2(B.neck.x - B.hip.x, B.neck.y - B.hip.y) * -1, 0, 7); g.fill(); this.limb(g, B.shR, B.shL, 23, 21, 0, INK); this.limb(g, B.hpR, B.hpL, 22, 21, 0, INK); const t = at(-2, 58); g.beginPath(); g.arc(t.x, -t.y, 23, 0, 7); g.fill();
+    leg(B.hpR, B.knR, B.anR, B.toR, INK); this.works(g, B.knR.x, B.knR.y, 8.6, 9, 1);
+    this.face(g, at(9, 25), 25);
+    // A small head, sunk between the shoulders, one slot of light
+    g.fillStyle = INK; g.beginPath(); g.moveTo(...F(-15, -14)); g.lineTo(...F(-13, 7)); g.quadraticCurveTo(...F(-8, 17), ...F(1, 17)); g.quadraticCurveTo(...F(12, 16), ...F(14, 5)); g.lineTo(...F(15, -14)); g.fill();
+    g.strokeStyle = BRASS; g.lineWidth = 2; g.beginPath(); g.moveTo(...F(-13, 7)); g.lineTo(...F(14, 7)); g.stroke(); g.strokeStyle = this.f.steam >= 100 ? COLD : '#ffb04a'; g.lineWidth = 3.4; g.beginPath(); g.moveTo(...F(4, 0)); g.lineTo(...F(13, -0.6)); g.stroke(); const e = F(10.5, -0.4); this.lens(g, e[0], e[1], 3.4);
+    // Near arm is all piston, then the pendulum
+    if (this.f.armed) this.pendulum(g, B);
+    iron(B.shR, B.elR, 18, 12, INK); g.beginPath(); g.arc(B.shR.x, -B.shR.y, 21, 0, 7); g.fill(); iron(B.elR, B.haR, 15, 13, INK); g.beginPath(); g.arc(B.haR.x, -B.haR.y, 14.5, 0, 7); g.fill();
+    g.strokeStyle = this.f.steam >= 100 ? COLD : BRASS; g.lineWidth = 2.4; g.beginPath(); g.moveTo(lerp(B.elR.x, B.haR.x, 0.15), -lerp(B.elR.y, B.haR.y, 0.15)); g.lineTo(lerp(B.elR.x, B.haR.x, 0.75), -lerp(B.elR.y, B.haR.y, 0.75)); g.stroke(); this.works(g, B.shR.x, B.shR.y, 13, 11, -1);
+  }
+  /** Twelve's belly: how much fight it has left, told as time. */
+  private face(g: C, c: P2, r: number) {
+    this.works(g, c.x, c.y, r, 16, 0.5, 0.95); const left = this.f.hp / this.f.spec.hp, cold = this.f.steam >= 100;
+    g.save(); g.translate(c.x, -c.y); g.strokeStyle = INK; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; g.lineWidth = i % 3 ? 1.6 : 3.4; g.beginPath(); g.moveTo(Math.cos(a) * r, Math.sin(a) * r); g.lineTo(Math.cos(a) * r * 0.76, Math.sin(a) * r * 0.76); g.stroke(); }
+    g.strokeStyle = BRASS; g.lineWidth = 2.4; g.beginPath(); g.arc(0, 0, r + 0.5, 0, 7); g.stroke();
+    for (const [a, l, w] of [[(1 - left) * Math.PI * 2 * this.f.face - Math.PI / 2, r * 0.82, 4], [this.t / 22 - Math.PI / 2, r * 0.6, 2.6]] as const) { g.strokeStyle = INK; g.lineWidth = w + 2.6; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * l, Math.sin(a) * l); g.stroke(); g.strokeStyle = cold ? '#d8f6ff' : '#fff0cd'; g.lineWidth = w; g.stroke(); }
+    g.fillStyle = BRASS; g.beginPath(); g.arc(0, 0, 3.6, 0, 7); g.fill(); g.restore();
+  }
+  private pendulum(g: C, B: Body) {
+    const h = B.haR, dx = B.wp.x - h.x, dy = B.wp.y - h.y, L = Math.hypot(dx, dy); if (L < 8) return; const cold = this.f.steam >= 100 || this.f.move?.tier === 3, k = Math.min(1, L / 90);
+    g.save(); g.translate(h.x, -h.y); g.rotate(-Math.atan2(dy, dx)); g.strokeStyle = INK; g.lineCap = 'butt';
+    for (const q of [-4.5, 0, 4.5]) { g.strokeStyle = INK; g.lineWidth = 4.6; g.beginPath(); g.moveTo(-22 * k, q); g.lineTo(L, q); g.stroke(); g.strokeStyle = q ? '#a8602a' : BRASS; g.lineWidth = 1.7; g.stroke(); }
+    g.fillStyle = INK; g.fillRect(L * 0.3, -9, 7, 18); g.fillRect(L * 0.62, -9, 7, 18);
+    g.translate(L, 0); g.scale(k, 1); g.fillStyle = INK; g.beginPath(); g.arc(0, 0, 26, 0, 7); g.fill(); const q = g.createRadialGradient(-6, -8, 2, 0, 0, 23); q.addColorStop(0, cold ? '#eafaff' : '#ffe6b4'); q.addColorStop(0.55, cold ? '#7fcdf0' : '#e08f3a'); q.addColorStop(1, cold ? '#2c6f94' : '#8a4218'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 21.5, 0, 7); g.fill();
+    g.fillStyle = INK; gearPath(g, 0, 0, 15, 12, this.spin * 0.7, 5, 0.18); g.fill('evenodd'); g.restore();
   }
 
   private juno(g: C, B: Body) {

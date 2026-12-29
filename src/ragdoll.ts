@@ -19,7 +19,7 @@ const FLOOR: Partial<Record<J, number>> = { head: 11, neck: 9, hip: 11, shR: 8, 
 export class Ragdoll {
   p = {} as Record<J, { x: number; y: number; ox: number; oy: number }>;
   landed = false; hardLanding = 0;
-  constructor(body: Body, vel: Body | null, vx: number, vy: number, at?: { x: number; y: number }, kick = 0) {
+  constructor(body: Body, vel: Body | null, vx: number, vy: number, at?: { x: number; y: number }, kick = 0, private size = 1) {
     for (const n of NAMES) {
       let ux = vx, uy = vy;
       if (vel) { ux += clamp((body[n].x - vel[n].x) * 0.35, -4, 4); uy += clamp((body[n].y - vel[n].y) * 0.35, -4, 4); }
@@ -41,11 +41,11 @@ export class Ragdoll {
       const k = ((d - L) / d) * 0.5 * stiff; dx *= k; dy *= k; A.x += dx; A.y += dy; B.x -= dx; B.y -= dy;
     };
     for (let i = 0; i < 9; i++) {
-      for (const [a, b, L] of LINKS) pull(a, b, L, 1, 0);
-      for (const [a, b, L] of HUG) pull(a, b, L, 1, 1);
-      for (const [a, b, L] of APART) pull(a, b, L, 0.6, -1);
+      for (const [a, b, L] of LINKS) pull(a, b, L * this.size, 1, 0);
+      for (const [a, b, L] of HUG) pull(a, b, L * this.size, 1, 1);
+      for (const [a, b, L] of APART) pull(a, b, L * this.size, 0.6, -1);
       for (const n of NAMES) {
-        const q = P[n], f = FLOOR[n] ?? 5;
+        const q = P[n], f = (FLOOR[n] ?? 5) * this.size;
         if (q.y < f) { q.y = f; const s = q.x - q.ox; q.ox = q.x - s * 0.9; if (q.oy > q.y) q.oy = q.y + (q.oy - q.y) * 0.2 * -1; }
         q.x = clamp(q.x, minX, maxX);
       }
